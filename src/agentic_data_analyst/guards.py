@@ -1,17 +1,20 @@
 """Guards for a public analyst: they answer before the model does, so a refused question costs nothing.
 
 - `check_question`: empty and over-long questions.
-- `RateLimit`: questions per asker (a visitor's address, a chat user) in a moving window.
-- `DailyBudget`: a global spend limit per UTC day that survives restarts.
+- `RateLimit`: questions per key in a moving window: per asker (a visitor's address, a chat user), per network
+  (`network_key`) or for everyone at once (a burst cap).
+- `DailyBudget`: a global spend limit per UTC day, released hour by hour, that survives restarts.
 - `AnswerCache`: identical questions are answered once.
 """
 
+import ipaddress
 import json
 import time
 from collections.abc import Callable
-from datetime import date
+from datetime import datetime
 from math import ceil
 from pathlib import Path
+from typing import Literal
 
 from cachetools import TTLCache
 from limits import RateLimitItem, parse
@@ -21,6 +24,12 @@ from limits.strategies import MovingWindowRateLimiter
 from agentic_data_analyst.agent import Answer
 
 SECONDS_PER_MINUTE = 60
+HOURS_PER_DAY = 24
+# One host usually holds a whole IPv4 /24 or IPv6 /64, so changing addresses within it does not reset its limit.
+IPV4_PREFIX = 24
+IPV6_PREFIX = 64
+
+Reservation = Literal["reserved", "hour_used_up", "day_used_up"]
 
 
 def check_question(text: str, max_chars: int) -> str | None:
@@ -30,6 +39,15 @@ def check_question(text: str, max_chars: int) -> str | None:
     if len(text) > max_chars:
         return f"Please keep your question under {max_chars:,} characters."
     return None
+
+
+def network_key(address: str) -> str:
+    """The network of a client address: its IPv4 /24 or IPv6 /64, e.g. "203.0.113.0/24"; raises ValueError for anything else."""
+    ip = ipaddress.ip_address(address)
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    prefix = IPV4_PREFIX if ip.version == 4 else IPV6_PREFIX
+    return str(ipaddress.ip_network(f"{ip}/{prefix}", strict=False))
 
 
 class RateLimit:
@@ -50,31 +68,41 @@ class RateLimit:
 class DailyBudget:
     """Spending in USD per UTC day, kept in a JSON file so a restart does not reset it.
 
-    Each question reserves the most one answer may cost before it starts, so questions running at the same time
-    cannot together pass the limit; the real cost replaces the reservation when the answer is done.
+    The day's budget is released in 24 equal hourly shares, and what an hour leaves unspent rolls forward within the
+    day, so a flood of questions can only spend what has been released so far. Each question reserves the most one
+    answer may cost before it starts, so questions running at the same time cannot together pass the limit; the real
+    cost replaces the reservation when the answer is done.
     """
 
-    def __init__(self, path: Path, limit_usd: float, reserve_usd: float, today: Callable[[], date]):
-        if reserve_usd > limit_usd:
-            raise ValueError(f"One answer may cost up to ${reserve_usd}, more than the daily budget of ${limit_usd}")
+    def __init__(self, path: Path, limit_usd: float, reserve_usd: float, now: Callable[[], datetime]):
+        share_usd = limit_usd / HOURS_PER_DAY
+        if reserve_usd > share_usd:
+            raise ValueError(f"One answer may cost up to ${reserve_usd}, more than the hourly share ${share_usd:.4f} of ${limit_usd}")
         self.path = path
         self.limit_usd = limit_usd
         self.reserve_usd = reserve_usd
-        self.today = today
+        # The current time in UTC.
+        self.now = now
         self.reserved_usd = 0.0
 
     def spent_usd(self) -> float:
         if not self.path.is_file():
             return 0.0
         kept = json.loads(self.path.read_text(encoding="utf-8"))
-        return float(kept["spent_usd"]) if kept["day"] == self.today().isoformat() else 0.0
+        return float(kept["spent_usd"]) if kept["day"] == self.now().date().isoformat() else 0.0
 
-    def reserve(self) -> bool:
-        """Reserve one answer's budget; False when today's budget cannot cover it."""
-        if self.spent_usd() + self.reserved_usd + self.reserve_usd > self.limit_usd:
-            return False
+    def released_usd(self) -> float:
+        return self.limit_usd * (self.now().hour + 1) / HOURS_PER_DAY
+
+    def reserve(self) -> Reservation:
+        """Reserve one answer's budget, unless the day's budget or the share released so far cannot cover it."""
+        needed = self.spent_usd() + self.reserved_usd + self.reserve_usd
+        if needed > self.limit_usd:
+            return "day_used_up"
+        if needed > self.released_usd():
+            return "hour_used_up"
         self.reserved_usd += self.reserve_usd
-        return True
+        return "reserved"
 
     def settle(self, cost_usd: float | None) -> None:
         """Replace one reservation with the real cost; an unknown cost counts as the whole reservation."""
@@ -82,7 +110,7 @@ class DailyBudget:
         self.reserved_usd -= self.reserve_usd
         self.path.parent.mkdir(parents=True, exist_ok=True)
         written = self.path.with_suffix(".tmp")
-        written.write_text(json.dumps({"day": self.today().isoformat(), "spent_usd": spent}), encoding="utf-8")
+        written.write_text(json.dumps({"day": self.now().date().isoformat(), "spent_usd": spent}), encoding="utf-8")
         written.replace(self.path)
 
 

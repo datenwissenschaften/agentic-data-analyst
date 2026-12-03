@@ -6,7 +6,7 @@ from agentic_data_analyst.config import Domain, Limits, Mode, Models
 from agentic_data_analyst.database import QueryResult, connect
 from agentic_data_analyst.docs import Page, Passage, index_docs, read_pages
 from agentic_data_analyst.guarded import GuardedAnalyst, Reply
-from agentic_data_analyst.guards import AnswerCache, DailyBudget, RateLimit, check_question
+from agentic_data_analyst.guards import AnswerCache, DailyBudget, RateLimit, check_question, network_key
 from agentic_data_analyst.usage import Usage
 
 __all__ = [
@@ -29,5 +29,6 @@ __all__ = [
     "check_question",
     "connect",
     "index_docs",
+    "network_key",
     "read_pages",
 ]

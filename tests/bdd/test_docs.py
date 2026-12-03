@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -21,8 +21,8 @@ from agentic_data_analyst.seed import DOCS_URL, DOMAIN
 scenarios("features/docs.feature")
 
 UNLIMITED_USD = 100.0
-ANSWER_BUDGET_USD = 0.05
-TODAY = date(2026, 12, 3)
+ANSWER_BUDGET_USD = 0.5
+EVENING = datetime(2026, 12, 3, 23, 30, tzinfo=UTC)
 WEBSITE = Domain(about="RetroSpeedLab's website, a game studio run by AI agents", mode="docs", sql_rules=None, review_rules=None)
 RULES = "- Lower seconds are better."
 
@@ -241,10 +241,11 @@ def guards(
     models: ScriptedModels, database_for: duckdb.DuckDBPyConnection, domain: Domain, tmp_path: Path, count: int, limit: float, spent: float
 ) -> tuple[GuardedAnalyst, RateLimit]:
     budget_file = tmp_path / "budget.json"
-    budget_file.write_text(json.dumps({"day": TODAY.isoformat(), "spent_usd": spent}), encoding="utf-8")
-    budget = DailyBudget(budget_file, limit, ANSWER_BUDGET_USD, lambda: TODAY)
+    budget_file.write_text(json.dumps({"day": EVENING.date().isoformat(), "spent_usd": spent}), encoding="utf-8")
+    budget = DailyBudget(budget_file, limit, ANSWER_BUDGET_USD, lambda: EVENING)
     assistant = models.analyst_for(database_for, ANSWER_BUDGET_USD, domain)
-    return GuardedAnalyst(assistant, budget, AnswerCache(100, 3600.0)), RateLimit(f"{count}/hour")
+    unlimited = RateLimit("100/minute")
+    return GuardedAnalyst(assistant, budget, AnswerCache(100, 3600.0), unlimited, unlimited), RateLimit(f"{count}/hour")
 
 
 @pytest.fixture
@@ -255,13 +256,13 @@ def replies() -> list[Reply]:
 @when(parsers.parse('a visitor asks "{question}"'))
 def visitor_asks(guarded: tuple[GuardedAnalyst, RateLimit], replies: list[Reply], question: str) -> None:
     assistant, rate = guarded
-    replies.append(asyncio.run(assistant.ask(question, rate, "visitor-1")))
+    replies.append(asyncio.run(assistant.ask(question, rate, "visitor-1", None)))
 
 
 @when(parsers.parse('another visitor asks "{question}"'))
 def another_visitor_asks(guarded: tuple[GuardedAnalyst, RateLimit], replies: list[Reply], question: str) -> None:
     assistant, rate = guarded
-    replies.append(asyncio.run(assistant.ask(question, rate, "visitor-2")))
+    replies.append(asyncio.run(assistant.ask(question, rate, "visitor-2", None)))
 
 
 @then(parsers.parse('the replies were "{outcomes}"'))

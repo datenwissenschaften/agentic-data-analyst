@@ -78,7 +78,7 @@ Feature: One assistant for the data and the docs
   Scenario: A docs-only assistant keeps the guards
     Given a docs-only assistant for RetroSpeedLab's website
     And the assistant answers "Warpless plays every level." to every question
-    And the guards allow 1 question per hour per visitor and $0.10 a day of which $0.05 is spent
+    And the guards allow 1 question per hour per visitor and $24.00 a day of which $23.50 is spent
     When a visitor asks " "
     And a visitor asks "What is Warpless?"
     And a visitor asks "  what is WARPLESS?"

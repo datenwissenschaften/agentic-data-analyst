@@ -1,126 +1,132 @@
 # agentic-data-analyst
 
-Chat with a speedrun database in which human speedrunners and AI agents race retro games. Claude never reads the
-data directly. It inspects the schema, **generates SQL**, a second agent reviews that SQL, DuckDB runs it behind
-deterministic guards, and the answer comes in text - with a table or chart when you ask for one (the SQL and the flow sit in the collapsible details) in a
-[Chainlit](https://chainlit.io) chat.
+**Let anyone ask your data questions in plain language, safely and at a cost you set.** Claude writes the SQL, a
+second agent reviews it, and deterministic guards decide what may run and what it may cost. Every number in an answer
+comes from a query you can inspect, never from the model's memory.
 
-The stack is deliberately small: the Anthropic SDK with plain tool calls, DuckDB, Chainlit. There is no agent
-framework.
+It runs [RetroSpeedLab](https://www.retrospeedlab.com)'s **Ask me anything**: visitors at
+[ask.retrospeedlab.com](https://ask.retrospeedlab.com) and `/ask` on Discord ask about the AI's speedruns, records,
+games, highscores and streams, answered from a nightly DuckDB snapshot of the lake's public tables, on a cheap model,
+within a daily budget.
+
+## Why
+
+- **Self-service answers** without a dashboard for every question, and without giving anyone database access.
+- **Trustworthy numbers**: the model sees only the schema; it must query for every figure, and a reviewer agent
+  rejects wrong joins and mixed categories before anything runs.
+- **Safe by construction**: one read-only, sandboxed `SELECT` over an allowlist of tables; the guards hold whatever
+  the model is told.
+- **Predictable cost**: a cheap model, cached answers, per-person rate limits and a hard daily budget.
+
+## Use it as a library
+
+```bash
+uv add "agentic-data-analyst @ git+https://github.com/datenwissenschaften/agentic-data-analyst"
+```
+
+```python
+from datetime import UTC, datetime
+from pathlib import Path
+
+import anthropic
+from agentic_data_analyst import (
+    Analyst,
+    AnswerCache,
+    DailyBudget,
+    Domain,
+    GuardedAnalyst,
+    Limits,
+    Models,
+    RateLimit,
+    connect,
+)
+
+domain = Domain(
+    about="RetroSpeedLab's speedrun data: an AI speedruns its own 8-bit games and humans race it",
+    sql_rules="- Lower seconds are better; only won runs have a record.",
+    review_rules="- times compared across games without saying so.",
+)
+limits = Limits(max_question_chars=300, max_model_rounds=6, max_queries=3, answer_budget_usd=0.05)
+models = Models(analyst="claude-haiku-4-5", analyst_effort="low", reviewer="claude-haiku-4-5", reviewer_effort="low")
+analyst = Analyst(anthropic.AsyncAnthropic(api_key="..."), connect(Path("retrospeedlab.duckdb")), models, limits, domain)
+
+answer = await analyst.answer("Which game has the fastest AI record?")  # text, queries with rows, usage, complete
+
+guarded = GuardedAnalyst(
+    analyst,
+    DailyBudget(Path("state/budget.json"), 2.00, limits.answer_budget_usd, lambda: datetime.now(UTC).date()),
+    AnswerCache(500, 6 * 3600),
+)
+reply = await guarded.ask("Which game has the fastest AI record?", RateLimit("6/hour"), "visitor 203.0.113.7")
+```
+
+`Analyst.converse(history, observe)` answers within a chat history and reports each step, for chat UIs.
+
+## Guards
+
+| Guard | What it stops | Where |
+| --- | --- | --- |
+| Question check | Empty and over-long questions, before any model call | `check_question` |
+| Answer cache | Paying twice for the same question (case and spacing ignored); only complete answers are kept | `AnswerCache` |
+| Rate limit | One person asking too much, per asker key in a moving window | `RateLimit` (`limits`) |
+| Daily budget | The total bill: each question reserves its answer budget first, so parallel questions cannot pass the limit together; spending survives restarts | `DailyBudget` |
+| Rounds and queries | Runaway loops: at most `max_model_rounds` model calls and `max_queries` reviewed queries per question | `Limits` |
+| Answer budget | One expensive answer: it stops before the next call once it cost more than `answer_budget_usd` | `Limits` |
+| Prices | Unbounded bills: a model without a known price is refused at start | `Models` |
+| Statement | Anything but exactly one `SELECT` (DDL, DML, `COPY`, `ATTACH`, `SET`, `INSTALL`), from DuckDB's parser | `check_sql` |
+| Allowlist | Tables outside the file's own, file and system table functions, from DuckDB's syntax tree | `check_sql` |
+| Sandbox | Writes, files, network and extensions: read-only, `enable_external_access=false`, 1 GB, 2 threads, locked settings | `connect` |
+| Runtime | Slow and huge queries: 20 s deadline, 200 rows, 8,000 characters of SQL | `run_query` |
+
+The reviewer agent catches *wrong* SQL; the deterministic layers keep the system safe whatever either model does.
+An answer may overshoot its budget by the one model round that crossed it; the daily budget books the real cost.
 
 ## Flow
 
 ```mermaid
 flowchart LR
-    U[User question] --> G{Input guard}
-    G -->|ok| A[Analyst agent<br/>Claude Opus]
-    A -->|list_tables / describe_table| M[(Schema metadata<br/>no rows)]
-    A -->|run_sql| C{Deterministic checks<br/>one SELECT, table allowlist}
-    C -->|ok| R[SQL Reviewer agent<br/>Claude Sonnet]
-    C -->|rejected| A
-    R -->|approved| D[(DuckDB<br/>read-only sandbox)]
-    R -->|issues| A
+    Q[Question] --> G{Guards}
+    G -->|ok| A[Analyst agent]
+    A -->|list_tables / describe_table| M[(Schema only)]
+    A -->|run_sql| C{Deterministic checks}
+    C -->|ok| R[SQL reviewer agent]
+    R -->|approved| D[(DuckDB, read-only)]
     D -->|rows| A
-    A -->|show_table / show_chart, if asked| P[Table / Plotly chart]
-    A --> Ans[Answer; table and chart if asked]
+    A --> Ans[Answer with its queries]
 ```
 
-Chainlit shows each answer as one **Analyst** step with the flow nested inside it (list tables, describe table, SQL
-Reviewer, DuckDB, table, chart). The step is collapsed; its output is a trail such as
-`Analyst → tables → schema runs → reviewer ✓ → DuckDB 12 rows → line chart → answer`.
+## Demo chat
 
-| Tool | Purpose |
-| --- | --- |
-| `list_tables` | Table names, descriptions, approximate row counts |
-| `describe_table(table)` | Columns (type, nullable, description) and keys of one table |
-| `run_sql(sql)` | Check, review and run one SELECT; up to 200 rows back |
-| `show_table()` | The latest result as a table - only when the user asks for a table or list |
-| `show_chart(kind, x, y, color, title)` | Bar, line or scatter chart of the latest result - only when the user asks for a chart |
-
-## Safety: deterministic first, LLM judge on top
-
-The reviewer agent catches *wrong* SQL (mixed categories, bad joins). It is not what keeps the system safe. These
-layers hold whatever either model does:
-
-| Layer | Mechanism | Where |
-| --- | --- | --- |
-| Input | Empty and over-long (more than 2,000 characters) messages rejected before any model call | `guardrails.py` |
-| Data access | The model sees metadata only, never table rows, except the rows of its own queries | `database.py` |
-| Statement | DuckDB's parser: exactly one statement, and it must be a `SELECT` (no DDL, DML, `COPY`, `ATTACH`, `SET`, `INSTALL`) | `check_sql` |
-| Allowlist | DuckDB's syntax tree: only the six data tables and CTEs; table functions only `range`/`generate_series`/`unnest` (no `read_csv`, `duckdb_settings()`, file paths) | `check_sql` |
-| Sandbox | Read-only file, `enable_external_access=false` (no files, no network), extension autoload/install off, 1 GB memory, 2 threads, `lock_configuration=true` | `connect` |
-| Runtime | 20 s deadline via `interrupt()`, at most 200 rows fetched, SQL at most 8,000 characters | `run_query` |
-| Loop | At most 8 model rounds per answer; tool errors go back to the model instead of crashing | `agent.py` |
-| Cost | Hard budget per answer ($0.50) and per chat ($5.00); an unknown price fails closed | `agent.py`, `app.py` |
-| Output | Chainlit renders no HTML (`unsafe_allow_html = false`); charts are built from the rows by code, not by the model | `.chainlit/config.toml`, `charts.py` |
-| Secrets | API key only in the environment (`.env`, git-ignored) | `settings.py` |
-
-`tests/bdd/features/queries.feature` proves the allowlist and, separately, that the database blocks file reads,
-network access, `getenv`, writes and setting changes even when the allowlist is bypassed.
-
-## Cost controls
-
-- **Prompt caching**: system prompt and tools are cached, and the growing conversation is auto-cached. The reviewer's
-  instructions and schema are cached too. (On Haiku 4.5, which caches only prefixes of 4,096 tokens or more, the
-  first turns of a chat are not cached.)
-- **Right-sized models**: Opus 5.5 at medium effort writes the SQL; Sonnet 5.5 at low effort only judges one query.
-  For the lowest cost, set both to `claude-haiku-4-5` ($1 / $5 per million tokens); the request options (effort,
-  safety fallbacks) adapt to the model (`settings.request_options`).
-- **Cheap checks first**: unsafe or invalid SQL is rejected by the parser before the reviewer is called, so it
-  costs no review.
-- **Small tools, small results**: the model fetches only the tables it needs; results are capped at 200 rows,
-  columnar and rounded.
-- **Visible cost**: every answer shows its tokens and cost, plus the chat total.
-- **Hard budgets**: see the safety table.
-
-## Data
-
-`make data` writes `data/speedruns.duckdb` from a deterministic seed (`src/agentic_data_analyst/seed.py`). Everything
-in it is synthetic: five invented games, 36 human runners and 6 AI agents using tool-assisted search, reinforcement
-learning, imitation learning and LLM agents. About 8,400 runs and 44,000 level splits, January 2025 to September 2026.
-Tables: `games`, `categories`, `levels`, `runners`, `runs`, `splits`.
-
-Descriptions and keys live in the database itself (`COMMENT ON`, `PRIMARY KEY`, `REFERENCES`) and are read back from
-`duckdb_tables()`, `duckdb_columns()` and `duckdb_constraints()`. That gives dbt-style schema documentation without
-dbt.
-
-## Quick start
-
-Requires [uv](https://docs.astral.sh/uv/).
+A [Chainlit](https://chainlit.io) chat over a synthetic database of humans and AI agents racing five RetroSpeedLab
+games (the levels, runners and runs are invented), with tables and Plotly charts on request.
 
 ```bash
 make install
 cp .env.example .env   # set ANTHROPIC_API_KEY
-make run               # builds the database if missing, then opens Chainlit on http://localhost:8000
+make run               # builds data/speedruns.duckdb, then opens http://localhost:8000
+make check             # ruff, strict mypy, pytest-bdd; the models are scripted, so no key or network is needed
 ```
 
-```bash
-make check             # ruff, ruff format, strict mypy, pytest-bdd - no API key or network needed
-```
-
-Docker: `docker build -t agentic-data-analyst . && docker run --rm -p 8000:8000 -e ANTHROPIC_API_KEY agentic-data-analyst`
+Docker: `docker build -t agentic-data-analyst . && docker run --rm -p 8000:8000 --env-file .env agentic-data-analyst`
 
 ## Layout
 
-| File | Responsibility |
+| Module | Responsibility |
 | --- | --- |
-| `app.py` | Chainlit UI: flow steps, SQL, tables, charts, cost line, session budget |
-| `agent.py` | Analyst prompt, tools, the bounded tool loop, answer budget |
-| `reviewer.py` | SQL reviewer agent (structured output) |
-| `database.py` | Read-only sandboxed connection, schema inspection, SQL checks, bounded execution |
-| `charts.py` | Plotly figures from result rows |
-| `seed.py` | Synthetic speedrun database |
-| `guardrails.py`, `usage.py`, `settings.py`, `log.py` | Input checks, token cost, configuration, logging |
+| `agent.py` | `Analyst`: prompt, tools, the bounded tool loop |
+| `reviewer.py` | The SQL reviewer agent (structured output) |
+| `database.py` | Sandboxed connection, schema inspection, SQL checks, bounded execution |
+| `guards.py`, `guarded.py` | The guards and `GuardedAnalyst`, which puts them in front of an analyst |
+| `config.py`, `usage.py` | `Models`, `Limits`, `Domain`; token cost |
+| `charts.py` | Chart requests the analyst may make |
+| `app.py`, `figures.py`, `seed.py`, `settings.py`, `log.py` | The demo (`demo` extra) |
 
 ## Limitations
 
-- No authentication: the per-chat budget resets with a new chat, so a real deployment needs login and a per-user
-  budget or rate limit.
-- One process, one DuckDB file. Fine for this dataset; a larger one would need a separate query worker.
-- Prompt injection through the question can still make the analyst write a *different* SELECT. The deterministic
-  layers limit any query to reading these six tables, within the deadline, the row cap and the budget.
-- The model-facing behaviour (answer quality, injection resistance) is not covered by the automated tests, which
-  script both models.
+- Prompt injection can still make the analyst write a *different* `SELECT`; the guards limit any query to reading the
+  allowed tables within the deadline, the row cap and the budget.
+- Rate limits and the cache live in one process; run one process per database, or put both in a shared store.
+- Answer quality and injection resistance against the real models are not covered by the automated tests.
 
 ## License
 

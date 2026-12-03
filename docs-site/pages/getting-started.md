@@ -69,7 +69,7 @@ from agentic_data_analyst import Analyst, Limits, Models, connect
 analyst = Analyst(
     anthropic.AsyncAnthropic(),
     connect(Path("company.duckdb")),
-    Models(analyst="claude-haiku-4-5", analyst_effort="low", reviewer="claude-haiku-4-5", reviewer_effort="low"),
+    Models(analyst="claude-haiku-5-5", analyst_effort="low", reviewer="claude-haiku-5-5", reviewer_effort="low"),
     Limits(max_question_chars=300, max_model_rounds=6, max_queries=3, answer_budget_usd=0.05),
     domain,
 )

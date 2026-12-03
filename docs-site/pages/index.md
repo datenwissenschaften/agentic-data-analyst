@@ -32,7 +32,7 @@ index_docs(database, pages, "porter")
 analyst = Analyst(
     anthropic.AsyncAnthropic(),
     connect(database),
-    Models(analyst="claude-haiku-4-5", analyst_effort="low", reviewer="claude-haiku-4-5", reviewer_effort="low"),
+    Models(analyst="claude-haiku-5-5", analyst_effort="low", reviewer="claude-haiku-5-5", reviewer_effort="low"),
     Limits(max_question_chars=300, max_model_rounds=6, max_queries=3, answer_budget_usd=0.05),
     Domain(about="Example Ltd., a bakery chain", mode="docs", sql_rules=None, review_rules=None),
 )

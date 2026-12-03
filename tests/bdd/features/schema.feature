@@ -21,3 +21,10 @@ Feature: Schema inspection
   Scenario: Only data tables can be described
     When the analyst describes the table "duckdb_settings"
     Then it is told the table is unknown
+
+  Scenario: A file that is already open can be opened again
+    Given the database is open
+    When the analyst opens the same file again
+    And the analyst lists the tables
+    Then it sees the tables "categories, games, levels, runners, runs, splits"
+    And the new connection cannot reach outside the file

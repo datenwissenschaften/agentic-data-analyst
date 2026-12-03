@@ -88,8 +88,11 @@ def request_options(model: str, chosen: Effort) -> dict[str, Any]:
     """The request options a model accepts.
 
     Haiku 4.5 rejects `effort` and has no safety classifiers, so there is nothing for server-side fallbacks to do.
-    The newer models take an effort level and, on a safety decline, re-run on Anthropic's recommended fallback model.
+    Haiku 5.5 takes an effort level but offers no server-side fallback.
+    The other models take an effort level and, on a safety decline, re-run on Anthropic's recommended fallback model.
     """
     if model.startswith("claude-haiku-4-5"):
         return {}
+    if model.startswith("claude-haiku-5-5"):
+        return {"output_config": {"effort": chosen}}
     return {"output_config": {"effort": chosen}, "betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}

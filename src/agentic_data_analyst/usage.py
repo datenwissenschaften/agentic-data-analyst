@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from anthropic.types.beta import BetaUsage
 
-# USD per million tokens: input, output, cache write (5 min), cache read. Claude API list prices as of 2026-09-25.
+# USD per million tokens: input, output, cache write (5 min), cache read. Claude API list prices as of 2026-12-03.
 # The fallback models are listed because a safety decline may be answered by them instead (agent.py, `fallbacks`).
 PRICES_PER_MILLION = {
     "claude-opus-5-5": (4.00, 20.00, 5.00, 0.20),
@@ -12,6 +12,8 @@ PRICES_PER_MILLION = {
     "claude-opus-4-8": (5.00, 25.00, 6.25, 0.50),
     "claude-sonnet-5-5": (2.00, 10.00, 2.50, 0.20),
     "claude-sonnet-5": (2.00, 10.00, 2.50, 0.20),
+    # Haiku 5.5 up to 100K prompt tokens, which one analyst request stays far below.
+    "claude-haiku-5-5": (0.10, 0.50, 0.125, 0.01),
     # Responses may name the dated snapshot instead of the alias.
     "claude-haiku-4-5": (1.00, 5.00, 1.25, 0.10),
     "claude-haiku-4-5-20251001": (1.00, 5.00, 1.25, 0.10),

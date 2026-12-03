@@ -6,11 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-03
+
 ### Added
 
+- Claude Haiku 5.5 (`claude-haiku-5-5`): priced at its list price, sent an effort level and no server-side fallback,
+  which it does not offer. The examples use it; it costs a tenth of Haiku 4.5.
 - A documentation site at https://docs.datenwissenschaften.com/agentic-data-analyst/ with getting started, concepts,
   a reference generated from the code and the RetroSpeedLab case study, built strictly on every pull request.
 - A changelog, a contributing guide, and supported versions in the security policy.
+
+### Fixed
+
+- `connect()` opens a file that is already open in the same process. DuckDB shares one instance per file, and the
+  second connection failed with "Cannot change configuration option enable_external_access".
 
 ## [0.4.0] - 2026-12-03
 
@@ -50,6 +59,7 @@ All notable changes to this project are documented here. The format follows
 - Packaged with uv_build for Python 3.12+. Chainlit, pandas and Plotly move to the `demo` extra, whose synthetic seed
   races RetroSpeedLab's games.
 
-[Unreleased]: https://github.com/datenwissenschaften/agentic-data-analyst/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/datenwissenschaften/agentic-data-analyst/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/datenwissenschaften/agentic-data-analyst/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/datenwissenschaften/agentic-data-analyst/releases/tag/v0.4.0
 [0.3.0]: https://github.com/datenwissenschaften/agentic-data-analyst/pull/1

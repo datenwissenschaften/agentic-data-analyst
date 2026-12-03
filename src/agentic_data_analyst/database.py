@@ -50,6 +50,9 @@ def connect(path: Path) -> duckdb.DuckDBPyConnection:
         read_only=True,
         config={"autoload_known_extensions": False, "autoinstall_known_extensions": False, **RESOURCE_LIMITS},
     )
+    # DuckDB shares one instance per open file, so a second connection finds it already sealed by the first.
+    if con.execute("SELECT current_setting('lock_configuration')").fetchall() == [(True,)]:
+        return con
     # The docs search needs the fts extension, which can only load before external access is off; locking the
     # configuration afterwards keeps a query from turning it back on.
     con.load_extension("fts")

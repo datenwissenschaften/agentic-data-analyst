@@ -1,10 +1,12 @@
 import json
+from pathlib import Path
 from typing import Any
 
 import duckdb
-from pytest_bdd import parsers, scenarios, then, when
+import pytest
+from pytest_bdd import given, parsers, scenarios, then, when
 
-from agentic_data_analyst.database import QueryError, data_tables, describe_table, list_tables
+from agentic_data_analyst.database import QueryError, connect, data_tables, describe_table, list_tables
 
 scenarios("features/schema.feature")
 
@@ -61,3 +63,19 @@ def no_rows(table: dict[str, Any] | QueryError, con: duckdb.DuckDBPyConnection) 
 def unknown_table(table: dict[str, Any] | QueryError) -> None:
     assert isinstance(table, QueryError)
     assert "Unknown table" in str(table)
+
+
+@given("the database is open")
+def database_open(con: duckdb.DuckDBPyConnection) -> None:
+    assert data_tables(con)
+
+
+@when("the analyst opens the same file again", target_fixture="con")
+def open_again(database_path: Path) -> duckdb.DuckDBPyConnection:
+    return connect(database_path)
+
+
+@then("the new connection cannot reach outside the file")
+def sealed(con: duckdb.DuckDBPyConnection) -> None:
+    with pytest.raises(duckdb.Error):
+        con.execute("SET enable_external_access = true")

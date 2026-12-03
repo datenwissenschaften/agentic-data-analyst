@@ -18,6 +18,19 @@ Feature: Model options
     When the analyst is configured with the model "claude-unknown-1"
     Then the configuration is refused with "No price"
 
-  Scenario: The cheapest model can run both agents
-    When the analyst is configured with the model "claude-haiku-4-5"
+  Scenario: Haiku 5.5 gets an effort level but no safety fallbacks, which it does not offer
+    When a request for "claude-haiku-5-5" is prepared
+    Then it sends an effort level without safety fallbacks
+
+  Scenario Outline: The cheap models can run both agents
+    When the analyst is configured with the model "<model>"
     Then the configuration is accepted
+
+    Examples:
+      | model            |
+      | claude-haiku-5-5 |
+      | claude-haiku-4-5 |
+
+  Scenario: Haiku 5.5 is counted at its list price
+    When "claude-haiku-5-5" reads a million tokens and writes a million
+    Then the answer costs 0.60 USD

@@ -1,8 +1,11 @@
 from typing import Any
 
+import pytest
+from anthropic.types.beta import BetaUsage
 from pytest_bdd import parsers, scenarios, then, when
 
 from agentic_data_analyst.config import Models, request_options
+from agentic_data_analyst.usage import Usage, usage_of
 
 scenarios("features/models.feature")
 
@@ -38,3 +41,18 @@ def refused(configured: Models | ValueError, reason: str) -> None:
 @then("the configuration is accepted")
 def accepted(configured: Models | ValueError) -> None:
     assert isinstance(configured, Models)
+
+
+@then("it sends an effort level without safety fallbacks")
+def effort_only(options: dict[str, Any]) -> None:
+    assert options == {"output_config": {"effort": "low"}}
+
+
+@when(parsers.parse('"{model}" reads a million tokens and writes a million'), target_fixture="usage")
+def million(model: str) -> Usage:
+    return usage_of(model, BetaUsage(input_tokens=1_000_000, output_tokens=1_000_000))
+
+
+@then(parsers.parse("the answer costs {usd:f} USD"))
+def costs(usage: Usage, usd: float) -> None:
+    assert usage.cost_usd == pytest.approx(usd)

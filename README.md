@@ -86,7 +86,7 @@ domain = Domain(
     review_rules="- times compared across games without saying so.",
 )
 limits = Limits(max_question_chars=300, max_model_rounds=6, max_queries=3, answer_budget_usd=0.05)
-models = Models(analyst="claude-haiku-4-5", analyst_effort="low", reviewer="claude-haiku-4-5", reviewer_effort="low")
+models = Models(analyst="claude-haiku-5-5", analyst_effort="low", reviewer="claude-haiku-5-5", reviewer_effort="low")
 analyst = Analyst(anthropic.AsyncAnthropic(api_key="..."), connect(Path("retrospeedlab.duckdb")), models, limits, domain)
 
 answer = await analyst.answer("How does the speedrun search work, and which game has the fastest AI record?")

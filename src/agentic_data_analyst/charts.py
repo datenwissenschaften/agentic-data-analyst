@@ -1,10 +1,6 @@
-"""Charts for query results. The model only names the chart kind and columns; the figure is built here from the rows."""
+"""Charts the analyst may ask for. The model only names the chart kind and columns; a UI builds the figure from the rows."""
 
 from typing import Literal, TypedDict
-
-import pandas as pd
-import plotly.express as px
-from plotly.graph_objects import Figure
 
 from agentic_data_analyst.database import QueryResult
 
@@ -31,16 +27,3 @@ def check_chart(chart: Chart, result: QueryResult) -> None:
         column = chart[axis]
         if column is not None and column not in result.columns:
             raise ValueError(f"Chart {axis} column {column!r} is not in the result columns {result.columns}.")
-
-
-def build_figure(chart: Chart, result: QueryResult) -> Figure | None:
-    """The figure, or None when there are no rows to plot."""
-    check_chart(chart, result)
-    if not result.rows:
-        return None
-    frame = pd.DataFrame(result.rows, columns=result.columns)
-    plot = {"bar": px.bar, "line": px.line, "scatter": px.scatter}[chart["kind"]]
-    figure: Figure = plot(frame, x=chart["x"], y=chart["y"], color=chart["color"], title=chart["title"])
-    if chart["kind"] == "bar":
-        figure.update_layout(barmode="group")
-    return figure

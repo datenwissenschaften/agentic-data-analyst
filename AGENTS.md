@@ -57,6 +57,9 @@
 - Never change the code without a documented reason.
 - Keep the code base as small as possible but correct: Claude via the Anthropic SDK, plain tool calls, DuckDB and
   Chainlit. Do not add agent frameworks (LangChain, LangGraph, ...) without a documented need the plain loop cannot meet.
+- The package is a library first: `Analyst.answer`, the guards and `GuardedAnalyst` read no environment and take every
+  setting explicitly. Chainlit, pandas, Plotly and the seed belong to the demo (`demo` extra) and stay out of the core.
+- Examples, starters and docs use RetroSpeedLab (https://www.retrospeedlab.com), which runs this library in production.
 - The model never reads the data directly: it sees metadata only and generates SQL, which is checked and run by
   `database.py`. Keep tools small and single-purpose.
 - Safety is deterministic: the SQL allowlist, the read-only sandboxed connection, timeouts, row caps, round limits

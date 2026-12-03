@@ -2,9 +2,7 @@ from typing import Any
 
 from pytest_bdd import parsers, scenarios, then, when
 
-from agentic_data_analyst import settings
-from agentic_data_analyst.settings import request_options
-from agentic_data_analyst.usage import PRICES_PER_MILLION
+from agentic_data_analyst.config import Models, request_options
 
 scenarios("features/models.feature")
 
@@ -23,13 +21,20 @@ def sends_options(options: dict[str, Any], sends: str) -> None:
         assert options["fallbacks"] == "default"
 
 
-@then(parsers.parse('the analyst defaults to "{analyst}" and the reviewer to "{reviewer}"'))
-def defaults(analyst: str, reviewer: str) -> None:
-    # The defaults, not MODEL: a local .env may override them.
-    assert analyst == settings.DEFAULT_MODEL
-    assert reviewer == settings.DEFAULT_REVIEWER_MODEL
+@when(parsers.parse('the analyst is configured with the model "{model}"'), target_fixture="configured")
+def configure(model: str) -> Models | ValueError:
+    try:
+        return Models(analyst=model, analyst_effort="low", reviewer=model, reviewer_effort="low")
+    except ValueError as error:
+        return error
 
 
-@then(parsers.parse('"{model}" has a price'))
-def has_price(model: str) -> None:
-    assert model in PRICES_PER_MILLION
+@then(parsers.parse('the configuration is refused with "{reason}"'))
+def refused(configured: Models | ValueError, reason: str) -> None:
+    assert isinstance(configured, ValueError)
+    assert reason in str(configured)
+
+
+@then("the configuration is accepted")
+def accepted(configured: Models | ValueError) -> None:
+    assert isinstance(configured, Models)

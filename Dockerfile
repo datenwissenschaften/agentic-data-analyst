@@ -1,19 +1,19 @@
-FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     PYTHONUNBUFFERED=1
 
 WORKDIR /app
-COPY pyproject.toml uv.lock README.md LICENSE ./
-RUN uv sync --locked --no-dev --no-install-project
+COPY pyproject.toml uv.lock README.md LICENSE .python-version ./
+RUN uv sync --locked --no-dev --extra demo --no-install-project
 COPY src ./src
 COPY app.py chainlit.md ./
 COPY .chainlit ./.chainlit
-RUN uv sync --locked --no-dev
+RUN uv sync --locked --no-dev --extra demo
 
 # The app only reads the database, so it is built at image build time and the runtime user cannot change it.
-RUN uv run python -m agentic_data_analyst.seed data/speedruns.duckdb \
+RUN uv run --no-sync python -m agentic_data_analyst.seed data/speedruns.duckdb \
     && useradd --create-home --uid 10001 analyst \
     && install --directory --owner=analyst /app/logs /app/.files
 USER analyst

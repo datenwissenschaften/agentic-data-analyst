@@ -2,28 +2,28 @@ import duckdb
 import pytest
 from pytest_bdd import parsers, scenarios, then, when
 
-from agentic_data_analyst.database import MAX_ROWS, QueryError, QueryResult, run_query
+from agentic_data_analyst.database import MAX_ROWS, TIMEOUT_SECONDS, QueryError, QueryResult, data_tables, run_query
 
 scenarios("features/queries.feature")
 
 Outcome = QueryResult | Exception
 
 
-def _run(con: duckdb.DuckDBPyConnection, sql: str, timeout_seconds: float = 20.0) -> Outcome:
+def _run(con: duckdb.DuckDBPyConnection, sql: str, timeout_seconds: float) -> Outcome:
     try:
-        return run_query(con, sql, timeout_seconds=timeout_seconds)
+        return run_query(con, data_tables(con), sql, MAX_ROWS, timeout_seconds)
     except QueryError as error:
         return error
 
 
 @when(parsers.parse('the analyst runs "{sql}"'), target_fixture="outcome")
 def analyst_runs(con: duckdb.DuckDBPyConnection, sql: str) -> Outcome:
-    return _run(con, sql)
+    return _run(con, sql, TIMEOUT_SECONDS)
 
 
 @when(parsers.parse('the analyst runs "{sql}" with a timeout of {seconds:f} seconds'), target_fixture="outcome")
 def analyst_runs_with_timeout(con: duckdb.DuckDBPyConnection, sql: str, seconds: float) -> Outcome:
-    return _run(con, sql, timeout_seconds=seconds)
+    return _run(con, sql, seconds)
 
 
 @when(parsers.parse('the database runs "{sql}" without the allowlist'), target_fixture="outcome")

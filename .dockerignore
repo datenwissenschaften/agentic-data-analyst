@@ -2,7 +2,8 @@
 .git/
 .idea/
 .env
-data/
+data/*
+!data/docs
 logs/
 .files/
 **/__pycache__/

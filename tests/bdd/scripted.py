@@ -9,8 +9,7 @@ import duckdb
 import httpx2
 
 from agentic_data_analyst.agent import Analyst
-from agentic_data_analyst.config import Limits, Models
-from agentic_data_analyst.seed import DOMAIN
+from agentic_data_analyst.config import Domain, Limits, Models
 
 TOKENS_PER_CALL = 100
 MODELS = Models(analyst="claude-sonnet-5-5", analyst_effort="low", reviewer="claude-sonnet-5-5", reviewer_effort="low")
@@ -36,8 +35,8 @@ class ScriptedModels:
         transport = httpx2.MockTransport(self._handle)
         return anthropic.AsyncAnthropic(api_key="test", max_retries=0, http_client=httpx2.AsyncClient(transport=transport))
 
-    def analyst_for(self, con: duckdb.DuckDBPyConnection, answer_budget_usd: float) -> Analyst:
-        return Analyst(self.client(), con, MODELS, limits(answer_budget_usd), DOMAIN)
+    def analyst_for(self, con: duckdb.DuckDBPyConnection, answer_budget_usd: float, domain: Domain) -> Analyst:
+        return Analyst(self.client(), con, MODELS, limits(answer_budget_usd), domain)
 
     @property
     def calls(self) -> int:

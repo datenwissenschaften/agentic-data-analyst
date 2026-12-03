@@ -12,6 +12,7 @@ from scripted import ScriptedModels, message, text
 from agentic_data_analyst.agent import tools
 from agentic_data_analyst.guarded import GuardedAnalyst, Reply
 from agentic_data_analyst.guards import AnswerCache, DailyBudget, RateLimit, check_question
+from agentic_data_analyst.seed import DOMAIN
 
 scenarios("features/guards.feature")
 
@@ -45,7 +46,7 @@ def _objects(schema: dict[str, Any]) -> list[dict[str, Any]]:
 
 @then("every tool schema is strict and allows no extra arguments")
 def tools_are_strict() -> None:
-    for tool in tools(frozenset({"games", "runs"})):
+    for tool in tools("data_and_docs", frozenset({"games", "runs"})):
         assert tool.get("strict") is True
         for schema in _objects(dict(tool["input_schema"])):
             assert schema.get("additionalProperties") is False
@@ -116,7 +117,7 @@ def rate_limit(count: int) -> RateLimit:
 
 @pytest.fixture
 def guarded(models: ScriptedModels, con: duckdb.DuckDBPyConnection, budget: DailyBudget) -> GuardedAnalyst:
-    return GuardedAnalyst(models.analyst_for(con, ANSWER_BUDGET_USD), budget, AnswerCache(CACHE_SIZE, CACHE_SECONDS))
+    return GuardedAnalyst(models.analyst_for(con, ANSWER_BUDGET_USD, DOMAIN), budget, AnswerCache(CACHE_SIZE, CACHE_SECONDS))
 
 
 @pytest.fixture

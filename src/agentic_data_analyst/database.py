@@ -3,7 +3,7 @@
 Deterministic layers enforce the security boundary, not the prompt and not the reviewer agent:
 1. Before execution, the SQL must parse to exactly one SELECT that reads only the data tables (an allowlist checked
    on DuckDB's own syntax tree), and no table functions except a few generators.
-2. The database file is opened read-only, without access to other files, the network or extensions, with bounded
+2. The database file is opened read-only, without access to other files, the network or further extensions, with bounded
    memory and threads, and with settings locked so a query cannot loosen them.
 3. Each query gets a deadline and returns a bounded number of rows.
 """
@@ -45,17 +45,17 @@ class QueryResult:
 def connect(path: Path) -> duckdb.DuckDBPyConnection:
     if not path.is_file():
         raise FileNotFoundError(f"{path} does not exist")
-    return duckdb.connect(
+    con = duckdb.connect(
         str(path),
         read_only=True,
-        config={
-            "enable_external_access": False,
-            "autoload_known_extensions": False,
-            "autoinstall_known_extensions": False,
-            **RESOURCE_LIMITS,
-            "lock_configuration": True,
-        },
+        config={"autoload_known_extensions": False, "autoinstall_known_extensions": False, **RESOURCE_LIMITS},
     )
+    # The docs search needs the fts extension, which can only load before external access is off; locking the
+    # configuration afterwards keeps a query from turning it back on.
+    con.load_extension("fts")
+    con.execute("SET enable_external_access = false")
+    con.execute("SET lock_configuration = true")
+    return con
 
 
 def data_tables(con: duckdb.DuckDBPyConnection) -> frozenset[str]:
@@ -70,7 +70,7 @@ def list_tables(con: duckdb.DuckDBPyConnection, tables: frozenset[str]) -> list[
     """The data tables with their descriptions and approximate size - metadata only, never rows."""
     rows = (
         con.cursor()
-        .execute("SELECT table_name, comment, estimated_size FROM duckdb_tables() WHERE NOT internal ORDER BY table_name")
+        .execute("SELECT table_name, comment, estimated_size FROM duckdb_tables() WHERE schema_name = 'main' ORDER BY table_name")
         .fetchall()
     )
     return [{"table": table, "description": comment, "approximate_rows": size} for table, comment, size in rows if table in tables]
@@ -81,13 +81,16 @@ def describe_table(con: duckdb.DuckDBPyConnection, tables: frozenset[str], table
     if table not in tables:
         raise QueryError(f"Unknown table {table!r}; use one of {', '.join(sorted(tables))}.")
     cursor = con.cursor()
-    description = cursor.execute("SELECT comment FROM duckdb_tables() WHERE table_name = ?", [table]).fetchone()
+    description = cursor.execute("SELECT comment FROM duckdb_tables() WHERE schema_name = 'main' AND table_name = ?", [table]).fetchone()
     columns = cursor.execute(
-        "SELECT column_name, data_type, is_nullable, comment FROM duckdb_columns() WHERE table_name = ? ORDER BY column_index", [table]
+        "SELECT column_name, data_type, is_nullable, comment FROM duckdb_columns() WHERE schema_name = 'main' AND table_name = ? "
+        "ORDER BY column_index",
+        [table],
     ).fetchall()
     constraints = cursor.execute(
         "SELECT constraint_type, constraint_column_names, referenced_table, referenced_column_names FROM duckdb_constraints() "
-        "WHERE table_name = ? AND constraint_type IN ('PRIMARY KEY', 'FOREIGN KEY', 'UNIQUE') ORDER BY constraint_index",
+        "WHERE schema_name = 'main' AND table_name = ? AND constraint_type IN ('PRIMARY KEY', 'FOREIGN KEY', 'UNIQUE') "
+        "ORDER BY constraint_index",
         [table],
     ).fetchall()
     return {

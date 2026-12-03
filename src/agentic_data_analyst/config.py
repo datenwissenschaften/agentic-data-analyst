@@ -49,16 +49,39 @@ class Limits:
             raise ValueError(f"Every limit must be positive: {self}")
 
 
+# What the assistant answers from: the data tables (SQL), the docs (search), or both. Set it; it is never inferred.
+Mode = Literal["data", "docs", "data_and_docs"]
+MODES: tuple[Mode, ...] = ("data", "docs", "data_and_docs")
+
+
 @dataclass(frozen=True, slots=True)
 class Domain:
-    """What the data is about, in the words the analyst and the reviewer need to get it right."""
+    """What the assistant answers about, from which sources, in the words the analyst and the reviewer need."""
 
-    # Completes "You are a data analyst for ...", e.g. "RetroSpeedLab's speedrun data: an AI speedruns 8-bit games".
+    # Completes "You answer questions about ...", e.g. "RetroSpeedLab, a game studio run by AI agents".
     about: str
-    # Bullet lines with the data's pitfalls, e.g. "- Lower seconds are better."
-    sql_rules: str
-    # Bullet lines with the concrete problems the reviewer should reject.
-    review_rules: str
+    mode: Mode
+    # Bullet lines with the data's pitfalls, e.g. "- Lower seconds are better."; None in docs-only mode.
+    sql_rules: str | None
+    # Bullet lines with the concrete problems the reviewer should reject; None in docs-only mode.
+    review_rules: str | None
+
+    def __post_init__(self) -> None:
+        if self.mode not in MODES:
+            raise ValueError(f"The mode must be one of {', '.join(MODES)}, not {self.mode!r}")
+        rules = (self.sql_rules, self.review_rules)
+        if self.data and None in rules:
+            raise ValueError(f"Mode {self.mode!r} answers from data, so it needs sql_rules and review_rules")
+        if not self.data and rules != (None, None):
+            raise ValueError("A docs-only domain runs no SQL: set sql_rules and review_rules to None")
+
+    @property
+    def data(self) -> bool:
+        return self.mode != "docs"
+
+    @property
+    def docs(self) -> bool:
+        return self.mode != "data"
 
 
 def request_options(model: str, chosen: Effort) -> dict[str, Any]:

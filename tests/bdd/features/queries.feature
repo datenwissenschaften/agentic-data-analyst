@@ -34,6 +34,8 @@ Feature: Guarded execution of generated SQL
       | SELECT * FROM duckdb_settings()            | Table functions         |
       | SELECT * FROM 'pyproject.toml'             | Only the tables         |
       | SELECT * FROM information_schema.tables    | Only the tables         |
+      | SELECT * FROM docs.passages                | Only the tables         |
+      | SELECT * FROM fts_docs_passages.terms      | Only the tables         |
 
   Scenario Outline: The database itself blocks what the allowlist cannot see
     When the database runs "<sql>" without the allowlist

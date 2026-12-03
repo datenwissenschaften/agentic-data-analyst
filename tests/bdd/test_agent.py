@@ -9,6 +9,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from scripted import TOKENS_PER_CALL, ScriptedModels, message, text, tool_call
 
 from agentic_data_analyst.agent import Answer
+from agentic_data_analyst.seed import DOMAIN
 
 scenarios("features/agent.feature")
 
@@ -95,7 +96,7 @@ def _ask(models: ScriptedModels, con: duckdb.DuckDBPyConnection, question: str, 
     async def show(name: str, arguments: dict[str, Any], output: str, failed: bool) -> None:
         steps.append((name, failed))
 
-    answer = asyncio.run(models.analyst_for(con, budget_usd).converse(history, show))
+    answer = asyncio.run(models.analyst_for(con, budget_usd, DOMAIN).converse(history, show))
     return Outcome(answer, history, steps)
 
 

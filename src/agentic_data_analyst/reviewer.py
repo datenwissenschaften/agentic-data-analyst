@@ -10,7 +10,7 @@ import anthropic
 from anthropic.types.beta import BetaCacheControlEphemeralParam
 from pydantic import BaseModel
 
-from agentic_data_analyst.config import Domain, Effort, request_options
+from agentic_data_analyst.config import Effort, request_options
 from agentic_data_analyst.usage import Usage, usage_of
 
 CACHE: BetaCacheControlEphemeralParam = {"type": "ephemeral"}
@@ -37,8 +37,8 @@ class Review(BaseModel):
     issues: str
 
 
-def review_prompt(domain: Domain, schema: object) -> str:
-    instructions = REVIEW_PROMPT.format(about=domain.about, review_rules=domain.review_rules)
+def review_prompt(about: str, review_rules: str, schema: object) -> str:
+    instructions = REVIEW_PROMPT.format(about=about, review_rules=review_rules)
     return instructions + json.dumps(schema, ensure_ascii=False)
 
 

@@ -62,6 +62,9 @@
 - Examples, starters and docs use RetroSpeedLab (https://www.retrospeedlab.com), which runs this library in production.
 - The model never reads the data directly: it sees metadata only and generates SQL, which is checked and run by
   `database.py`. Keep tools small and single-purpose.
+- Docs are Markdown pages searched with DuckDB's full-text extension (BM25) in the same file as the data, in their own
+  schema outside the SQL allowlist. Add embeddings or a vector store only for a documented need BM25 cannot meet.
+- The mode (`data`, `docs`, `data_and_docs`) is set in the `Domain`, never inferred from the database.
 - Safety is deterministic: the SQL allowlist, the read-only sandboxed connection, timeouts, row caps, round limits
   and cost budgets are the boundary. The reviewer agent is an extra check, never the only one.
-- The seed data is synthetic. Never copy real people, runs or other real data into it.
+- The seed data and the demo's pages are synthetic. Never copy real people, runs or other real data into them.

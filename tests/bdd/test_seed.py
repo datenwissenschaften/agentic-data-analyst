@@ -16,10 +16,10 @@ def _rows(path: Path) -> dict[str, list[tuple[object, ...]]]:
 
 
 @when("the seed is generated twice", target_fixture="generated")
-def generate_twice(tmp_path: Path) -> tuple[Path, Path]:
+def generate_twice(tmp_path: Path, docs_folder: Path) -> tuple[Path, Path]:
     first, second = tmp_path / "first.duckdb", tmp_path / "second.duckdb"
-    generate(first)
-    generate(second)
+    generate(first, docs_folder)
+    generate(second, docs_folder)
     return first, second
 
 

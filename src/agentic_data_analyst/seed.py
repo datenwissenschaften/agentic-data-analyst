@@ -1,6 +1,7 @@
-"""Deterministic synthetic speedrun database: humans and AI agents racing five RetroSpeedLab games.
+"""Deterministic synthetic speedrun database: humans and AI agents racing five RetroSpeedLab games, with the demo's
+documentation pages indexed next to the data.
 
-Usage: `python -m agentic_data_analyst.seed data/speedruns.duckdb` (`make data`).
+Usage: `python -m agentic_data_analyst.seed data/speedruns.duckdb data/docs` (`make data`).
 
 The games are named after RetroSpeedLab's 8-bit games (https://www.retrospeedlab.com); every level, runner, run and
 number is invented. The shape follows RetroSpeedLab's use case: human real-time runs next to AI agents (tool-assisted
@@ -18,14 +19,19 @@ import duckdb
 import pandas as pd
 
 from agentic_data_analyst.config import Domain
+from agentic_data_analyst.docs import index_docs, read_pages
 
 START = datetime(2025, 1, 1)
 DAYS = 638  # until 2026-09-30
 PLATFORM = "RetroSpeedLab24"
 FRAME_RATE = 60.0
+# The demo's pages are read where they are kept, in this repository.
+DOCS_URL = "https://github.com/datenwissenschaften/agentic-data-analyst/blob/main/data/docs/"
+STEMMER = "porter"
 
 DOMAIN = Domain(
-    about="a speedrun database in which human speedrunners and AI agents race RetroSpeedLab's 8-bit games",
+    about="a speedrun demo in which human speedrunners and AI agents race RetroSpeedLab's 8-bit games",
+    mode="data_and_docs",
     sql_rules="- Times are only comparable within one category. Lower time_seconds is better; only completed runs have a time.",
     review_rules="- times compared or aggregated across different categories;\n"
     "- time_seconds used without restricting to completed runs where it matters.",
@@ -110,6 +116,7 @@ AGENTS = (
     AgentSpec("Lab Agent Beta", "llm_agent", 1.55, 1.15, 0.08, 0.28, (3.0, 6.0), (0.1, 0.6), 400),
 )
 
+SEED = 7
 HUMAN_COUNT = 36
 COUNTRIES = ("US", "DE", "JP", "BR", "SE", "GB", "FR", "CA", "AU", "KR", "PL", "NL")
 SYLLABLES = ("ka", "zu", "mi", "ro", "ta", "ne", "vo", "li", "sa", "dex", "pi", "quo", "ran", "tor", "yu", "fen")
@@ -212,9 +219,9 @@ COMMENTS = {
 }
 
 
-def generate(path: Path, seed: int = 7) -> None:
-    """Write the database to `path`, replacing an existing file."""
-    rng = random.Random(seed)
+def generate(path: Path, docs: Path) -> None:
+    """Write the database with the pages under `docs` to `path`, replacing an existing file."""
+    rng = random.Random(SEED)
     games, categories, levels = _static_tables()
     runners, paces = _runners(rng)
     runs, splits = _runs(rng, categories, levels, runners, paces)
@@ -238,6 +245,7 @@ def generate(path: Path, seed: int = 7) -> None:
             con.execute(f"COMMENT ON TABLE {table} IS {_literal(description)}")
             for column, text in columns.items():
                 con.execute(f"COMMENT ON COLUMN {table}.{column} IS {_literal(text)}")
+    index_docs(path, read_pages(docs, lambda page: DOCS_URL + page.as_posix()), STEMMER)
 
 
 def _literal(text: str) -> str:
@@ -388,8 +396,10 @@ def _status(rng: random.Random, pace: Pace, progress: float) -> str:
 
 
 def main() -> None:
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("data/speedruns.duckdb")
-    generate(target)
+    if len(sys.argv) != 3:
+        raise SystemExit("Usage: python -m agentic_data_analyst.seed <database.duckdb> <docs folder>")
+    target, docs = Path(sys.argv[1]), Path(sys.argv[2])
+    generate(target, docs)
     print(f"Wrote {target}")
 
 

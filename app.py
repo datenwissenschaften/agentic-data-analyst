@@ -29,12 +29,13 @@ setup_logging(Path(__file__).parent / "logs" / "analyst.log", SETTINGS.log_level
 ANALYST = Analyst(anthropic.AsyncAnthropic(), connect(SETTINGS.database), SETTINGS.models, SETTINGS.limits, DOMAIN)
 
 # Shown on the empty chat; a welcome message would hide them. Tables and charts appear only when asked for, so the
-# starters show a table, two chart types and a plain text answer.
+# starters show a table, two chart types, a docs answer and one that needs both the docs and the data.
 STARTERS = [
     ("AI vs humans", "Show a table of who holds the best time in each RetroSpeedLab game and category: an AI agent or a human?"),
     ("AI progress", "Plot how the best AI times in Pip Express Any% improved per quarter."),
     ("Where AI wins", "Show a bar chart of the Pip Express levels where AI agents gain the most time over humans."),
-    ("Resets", "How often do humans reset compared to each AI method?"),
+    ("Warpless", "What is the Warpless category in Pip Express?"),
+    ("Search vs humans", "How does tool-assisted search work, and how much faster than the best human is it in Pip Express Any%?"),
 ]
 
 
@@ -52,7 +53,7 @@ async def on_chat_start() -> None:
 class FlowView:
     """Shows one answer's flow as nested steps and a trail, and collects the tables and charts the analyst chose to show.
 
-    Analyst -> list_tables -> describe_table -> SQL Reviewer -> DuckDB -> table / chart -> answer
+    Analyst -> search docs / list_tables -> describe_table -> SQL Reviewer -> DuckDB -> table / chart -> answer
     """
 
     def __init__(self) -> None:
@@ -63,6 +64,9 @@ class FlowView:
     async def show_step(self, name: str, arguments: dict[str, Any], output: str, failed: bool) -> None:
         mark = " ✗" if failed else ""
         match name:
+            case "search_docs":
+                await self._step(f"Docs · search {arguments['query']!r}", "tool", None, None, self._pretty(output, failed))
+                self.trail.append(f"docs{mark}")
             case "list_tables":
                 await self._step("Analyst · list tables", "tool", "json", None, self._pretty(output, failed))
                 self.trail.append(f"tables{mark}")
@@ -121,7 +125,9 @@ class FlowView:
 
     @staticmethod
     def _pretty(output: str, failed: bool) -> str:
-        return output if failed else json.dumps(json.loads(output), indent=2, ensure_ascii=False)
+        if failed or not output.startswith(("[", "{")):
+            return output
+        return json.dumps(json.loads(output), indent=2, ensure_ascii=False)
 
 
 @cl.on_message

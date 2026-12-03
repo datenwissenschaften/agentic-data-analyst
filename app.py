@@ -11,32 +11,29 @@ from anthropic.types.beta import BetaMessageParam
 from chainlit.element import Element
 from loguru import logger
 
-from agentic_data_analyst.agent import answer, parse_result
-from agentic_data_analyst.charts import Chart, build_figure
+from agentic_data_analyst.agent import Analyst, parse_result
+from agentic_data_analyst.charts import Chart
 from agentic_data_analyst.database import QueryResult, connect
-from agentic_data_analyst.guardrails import check_question
+from agentic_data_analyst.figures import build_figure
+from agentic_data_analyst.guards import check_question
 from agentic_data_analyst.log import setup_logging
-from agentic_data_analyst.settings import DATABASE_PATH, MODEL, REVIEWER_MODEL, SESSION_BUDGET_USD
-from agentic_data_analyst.usage import PRICES_PER_MILLION, Usage, format_usage
+from agentic_data_analyst.seed import DOMAIN
+from agentic_data_analyst.settings import demo_settings
+from agentic_data_analyst.usage import Usage, format_usage
 
-setup_logging(Path(__file__).parent / "logs" / "analyst.log")
-
-# The cost budgets need a price; without one every answer would stop after its first tool call.
-for model in (MODEL, REVIEWER_MODEL):
-    if model not in PRICES_PER_MILLION:
-        raise SystemExit(f"No price for {model!r}: add it to PRICES_PER_MILLION in src/agentic_data_analyst/usage.py")
+SETTINGS = demo_settings()
+setup_logging(Path(__file__).parent / "logs" / "analyst.log", SETTINGS.log_level)
 
 # One read-only connection per process; each query runs on its own cursor. The client reads ANTHROPIC_API_KEY from
-# the env, which `agentic_data_analyst.settings` loads from `.env`.
-DATABASE = connect(DATABASE_PATH)
-CLIENT = anthropic.AsyncAnthropic()
+# the env, which `demo_settings` loads from `.env`.
+ANALYST = Analyst(anthropic.AsyncAnthropic(), connect(SETTINGS.database), SETTINGS.models, SETTINGS.limits, DOMAIN)
 
 # Shown on the empty chat; a welcome message would hide them. Tables and charts appear only when asked for, so the
 # starters show a table, two chart types and a plain text answer.
 STARTERS = [
-    ("AI vs humans", "Show a table of who holds the best time in each game and category: an AI agent or a human?"),
-    ("AI progress", "Plot how the best AI times in Serpent Scramble Any% improved per quarter."),
-    ("Where AI wins", "Show a bar chart of the Serpent Scramble levels where AI agents gain the most time over humans."),
+    ("AI vs humans", "Show a table of who holds the best time in each RetroSpeedLab game and category: an AI agent or a human?"),
+    ("AI progress", "Plot how the best AI times in Pip Express Any% improved per quarter."),
+    ("Where AI wins", "Show a bar chart of the Pip Express levels where AI agents gain the most time over humans."),
     ("Resets", "How often do humans reset compared to each AI method?"),
 ]
 
@@ -129,14 +126,15 @@ class FlowView:
 
 @cl.on_message
 async def on_message(message: cl.Message) -> None:
-    rejection = check_question(message.content)
+    rejection = check_question(message.content, SETTINGS.limits.max_question_chars)
     if rejection is not None:
         logger.info("Question rejected before the model: {}", rejection)
         await cl.Message(content=rejection).send()
         return
     spent: Usage = cl.user_session.get("usage")
-    if spent.cost_usd is None or spent.cost_usd >= SESSION_BUDGET_USD:
-        await cl.Message(content=f"This chat reached its cost limit of ${SESSION_BUDGET_USD:.2f}. Please start a new chat.").send()
+    budget = SETTINGS.session_budget_usd
+    if spent.cost_usd is None or spent.cost_usd >= budget:
+        await cl.Message(content=f"This chat reached its cost limit of ${budget:.2f}. Please start a new chat.").send()
         return
     history: list[BetaMessageParam] = cl.user_session.get("history")
     history.append({"role": "user", "content": message.content})
@@ -145,7 +143,7 @@ async def on_message(message: cl.Message) -> None:
         # Every step of the flow nests under this one, so the whole multi-agent run reads as one tree.
         async with cl.Step(name="Analyst", type="run") as flow:
             flow.input = message.content
-            reply, usage = await answer(CLIENT, DATABASE, history, on_tool=view.show_step)
+            answer = await ANALYST.converse(history, view.show_step)
             flow.output = " → ".join(view.trail[1:]) or "answered directly"
     except anthropic.APIConnectionError:
         logger.exception("Claude API unreachable")
@@ -155,9 +153,9 @@ async def on_message(message: cl.Message) -> None:
         logger.exception("Claude API error {}", error.status_code)
         await cl.Message(content="The language model returned an error. Please try again.").send()
         return
-    session_usage = spent + usage
+    session_usage = spent + answer.usage
     cl.user_session.set("usage", session_usage)
     # The flow and the SQL stay in the collapsed Analyst step; the answer shows only the reply, tables and charts.
-    await cl.Message(content=reply, elements=view.elements).send()
+    await cl.Message(content=answer.text, elements=view.elements).send()
     # A separate message, because Chainlit renders inline elements below the text: this keeps the cost line last.
-    await cl.Message(content=f"*{format_usage(usage, session_usage)}*").send()
+    await cl.Message(content=f"*{format_usage(answer.usage, session_usage)}*").send()

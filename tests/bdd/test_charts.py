@@ -2,8 +2,9 @@ import pytest
 from plotly.graph_objects import Figure
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from agentic_data_analyst.charts import ChartKind, build_figure
+from agentic_data_analyst.charts import ChartKind
 from agentic_data_analyst.database import QueryResult
+from agentic_data_analyst.figures import build_figure
 
 scenarios("features/charts.feature")
 

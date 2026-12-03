@@ -14,8 +14,10 @@ Feature: Model options
       | claude-sonnet-5-5         | sends         |
       | claude-opus-5-5           | sends         |
 
-  Scenario: The analyst defaults to Opus, the reviewer to Sonnet, and every option has a price
-    Then the analyst defaults to "claude-opus-5-5" and the reviewer to "claude-sonnet-5-5"
-    And "claude-opus-5-5" has a price
-    And "claude-sonnet-5-5" has a price
-    And "claude-haiku-4-5" has a price
+  Scenario: A model without a price is refused before it can run up an unbounded bill
+    When the analyst is configured with the model "claude-unknown-1"
+    Then the configuration is refused with "No price"
+
+  Scenario: The cheapest model can run both agents
+    When the analyst is configured with the model "claude-haiku-4-5"
+    Then the configuration is accepted

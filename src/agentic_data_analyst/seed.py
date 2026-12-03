@@ -1,11 +1,11 @@
-"""Deterministic synthetic speedrun database: humans and AI agents racing fictional retro games.
+"""Deterministic synthetic speedrun database: humans and AI agents racing five RetroSpeedLab games.
 
 Usage: `python -m agentic_data_analyst.seed data/speedruns.duckdb` (`make data`).
 
-Every name and number is invented. The shape follows a real use case: human real-time runs next to AI agents
-(tool-assisted search, reinforcement learning, LLM agents) that improve over months, with per-level splits.
-Descriptions and keys are stored in the database itself (COMMENT ON, PRIMARY/FOREIGN KEY), so the schema documents
-itself for the analyst.
+The games are named after RetroSpeedLab's 8-bit games (https://www.retrospeedlab.com); every level, runner, run and
+number is invented. The shape follows RetroSpeedLab's use case: human real-time runs next to AI agents (tool-assisted
+search, reinforcement learning, LLM agents) that improve over months, with per-level splits. Descriptions and keys
+are stored in the database itself (COMMENT ON, PRIMARY/FOREIGN KEY), so the schema documents itself for the analyst.
 """
 
 import random
@@ -17,8 +17,19 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
+from agentic_data_analyst.config import Domain
+
 START = datetime(2025, 1, 1)
 DAYS = 638  # until 2026-09-30
+PLATFORM = "RetroSpeedLab24"
+FRAME_RATE = 60.0
+
+DOMAIN = Domain(
+    about="a speedrun database in which human speedrunners and AI agents race RetroSpeedLab's 8-bit games",
+    sql_rules="- Times are only comparable within one category. Lower time_seconds is better; only completed runs have a time.",
+    review_rules="- times compared or aggregated across different categories;\n"
+    "- time_seconds used without restricting to completed runs where it matters.",
+)
 
 
 @dataclass(frozen=True)
@@ -34,42 +45,42 @@ class GameSpec:
 
 GAMES = (
     GameSpec(
-        "Serpent Scramble",
-        "NES",
-        1990,
-        60.0988,
+        "Pip Express",
+        PLATFORM,
+        2026,
+        FRAME_RATE,
         ("Garden Gate", "Plateau", "Island Hop", "Scale Climb", "Bell Tower", "Rim Walk", "Gap Jump", "Summit Door"),
         {"Any%": 540.0, "Warpless": 610.0},
     ),
     GameSpec(
-        "Pixel Plumber Panic",
-        "NES",
-        1986,
-        60.0988,
+        "Blinkwisp",
+        PLATFORM,
+        2026,
+        FRAME_RATE,
         ("Pipe Works", "Brick Alley", "Cloud Steps", "Lava Run", "Fortress"),
         {"Any%": 295.0, "100%": 1180.0},
     ),
     GameSpec(
-        "Turbo Comet",
-        "Genesis",
-        1991,
-        59.9227,
+        "Parry Swift",
+        PLATFORM,
+        2026,
+        FRAME_RATE,
         ("Launch Bay", "Asteroid Belt", "Nebula", "Ion Storm", "Mothership"),
         {"Any%": 1460.0},
     ),
     GameSpec(
-        "Castle Quest Deluxe",
-        "SNES",
-        1992,
-        60.0988,
+        "Drumfort",
+        PLATFORM,
+        2026,
+        FRAME_RATE,
         ("Moat", "Courtyard", "Library", "Crypt", "Clock Tower", "Throne Room", "Sky Keep"),
         {"Any%": 2350.0, "All Bosses": 3020.0},
     ),
     GameSpec(
-        "Moonlit Maze",
-        "Game Boy",
-        1993,
-        59.7275,
+        "Sumspire",
+        PLATFORM,
+        2026,
+        FRAME_RATE,
         ("Hedge", "Fountain", "Catacombs", "Observatory", "Crater", "Dark Side"),
         {"Any%": 880.0},
     ),
@@ -153,7 +164,7 @@ CREATE TABLE splits (
 
 COMMENTS = {
     "games": (
-        "Fictional retro games that are speedrun.",
+        "RetroSpeedLab's 8-bit games that are speedrun.",
         {
             "title": "Game title.",
             "platform": "Console the game runs on.",

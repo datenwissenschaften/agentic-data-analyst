@@ -4,14 +4,14 @@ from typing import Any
 import duckdb
 from pytest_bdd import parsers, scenarios, then, when
 
-from agentic_data_analyst.database import QueryError, describe_table, list_tables
+from agentic_data_analyst.database import QueryError, data_tables, describe_table, list_tables
 
 scenarios("features/schema.feature")
 
 
 @when("the analyst lists the tables", target_fixture="tables")
 def list_all(con: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
-    return list_tables(con)
+    return list_tables(con, data_tables(con))
 
 
 @then(parsers.parse('it sees the tables "{names}"'))
@@ -27,7 +27,7 @@ def tables_described(tables: list[dict[str, Any]]) -> None:
 @when(parsers.parse('the analyst describes the table "{name}"'), target_fixture="table")
 def describe(con: duckdb.DuckDBPyConnection, name: str) -> dict[str, Any] | QueryError:
     try:
-        return describe_table(con, name)
+        return describe_table(con, data_tables(con), name)
     except QueryError as error:
         return error
 

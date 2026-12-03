@@ -22,11 +22,9 @@ MAX_ROWS = 200
 TIMEOUT_SECONDS = 20.0
 # A useful analytical query fits in a few thousand characters; the bound limits cost and abuse.
 MAX_SQL_CHARS = 8000
-# The data tables; system tables (duckdb_settings(), information_schema) are not needed and stay out of reach.
-DATA_TABLES = frozenset({"games", "categories", "levels", "runners", "runs", "splits"})
 # Table functions that only generate values, e.g. a calendar of quarters. File readers such as read_csv are excluded.
 TABLE_FUNCTIONS = frozenset({"range", "generate_series", "unnest"})
-# The seed is a few MB; the limits keep one heavy query from starving the app or other chats.
+# Snapshots of a few hundred MB at most; the limits keep one heavy query from starving the app or other questions.
 RESOURCE_LIMITS: dict[str, str | int] = {"memory_limit": "1GB", "threads": 2}
 
 type Value = str | int | float | bool | None
@@ -36,7 +34,7 @@ class QueryError(Exception):
     """The SQL was rejected or failed; the message is safe to show to the model and the user."""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class QueryResult:
     columns: list[str]
     rows: list[list[Value]]
@@ -46,7 +44,7 @@ class QueryResult:
 
 def connect(path: Path) -> duckdb.DuckDBPyConnection:
     if not path.is_file():
-        raise FileNotFoundError(f"{path} does not exist. Create it with `make data`.")
+        raise FileNotFoundError(f"{path} does not exist")
     return duckdb.connect(
         str(path),
         read_only=True,
@@ -60,19 +58,28 @@ def connect(path: Path) -> duckdb.DuckDBPyConnection:
     )
 
 
-def list_tables(con: duckdb.DuckDBPyConnection) -> list[dict[str, object]]:
+def data_tables(con: duckdb.DuckDBPyConnection) -> frozenset[str]:
+    """The allowlist: the file's own tables. System tables (duckdb_settings(), information_schema) stay out of reach."""
+    rows = con.cursor().execute("SELECT table_name FROM duckdb_tables() WHERE NOT internal AND schema_name = 'main'").fetchall()
+    if not rows:
+        raise ValueError("The database has no tables to answer from")
+    return frozenset(name for (name,) in rows)
+
+
+def list_tables(con: duckdb.DuckDBPyConnection, tables: frozenset[str]) -> list[dict[str, object]]:
     """The data tables with their descriptions and approximate size - metadata only, never rows."""
-    cursor = con.cursor()
-    rows = cursor.execute(
-        "SELECT table_name, comment, estimated_size FROM duckdb_tables() WHERE NOT internal ORDER BY table_name"
-    ).fetchall()
-    return [{"table": table, "description": comment, "approximate_rows": size} for table, comment, size in rows if table in DATA_TABLES]
+    rows = (
+        con.cursor()
+        .execute("SELECT table_name, comment, estimated_size FROM duckdb_tables() WHERE NOT internal ORDER BY table_name")
+        .fetchall()
+    )
+    return [{"table": table, "description": comment, "approximate_rows": size} for table, comment, size in rows if table in tables]
 
 
-def describe_table(con: duckdb.DuckDBPyConnection, table: str) -> dict[str, object]:
+def describe_table(con: duckdb.DuckDBPyConnection, tables: frozenset[str], table: str) -> dict[str, object]:
     """Columns (type, nullability, description) and keys of one data table - metadata only, never rows."""
-    if table not in DATA_TABLES:
-        raise QueryError(f"Unknown table {table!r}; use one of {', '.join(sorted(DATA_TABLES))}.")
+    if table not in tables:
+        raise QueryError(f"Unknown table {table!r}; use one of {', '.join(sorted(tables))}.")
     cursor = con.cursor()
     description = cursor.execute("SELECT comment FROM duckdb_tables() WHERE table_name = ?", [table]).fetchone()
     columns = cursor.execute(
@@ -98,11 +105,9 @@ def _key(kind: str, columns: list[str], referenced_table: str | None, referenced
     return key if referenced_table is None else f"{key} REFERENCES {referenced_table} ({', '.join(referenced_columns)})"
 
 
-def run_query(
-    con: duckdb.DuckDBPyConnection, sql: str, *, max_rows: int = MAX_ROWS, timeout_seconds: float = TIMEOUT_SECONDS
-) -> QueryResult:
-    check_sql(sql)
-    # A cursor is a separate connection to the same database, so concurrent chats do not block each other.
+def run_query(con: duckdb.DuckDBPyConnection, tables: frozenset[str], sql: str, max_rows: int, timeout_seconds: float) -> QueryResult:
+    check_sql(tables, sql)
+    # A cursor is a separate connection to the same database, so concurrent questions do not block each other.
     cursor = con.cursor()
     timer = threading.Timer(timeout_seconds, cursor.interrupt)
     timer.start()
@@ -120,7 +125,7 @@ def run_query(
     return QueryResult(columns, [[_value(value) for value in row] for row in rows[:max_rows]], truncated=len(rows) > max_rows)
 
 
-def check_sql(sql: str) -> None:
+def check_sql(tables: frozenset[str], sql: str) -> None:
     """Reject anything but one SELECT over the data tables before it reaches the database."""
     if len(sql) > MAX_SQL_CHARS:
         raise QueryError(f"The query is longer than {MAX_SQL_CHARS:,} characters.")
@@ -132,10 +137,10 @@ def check_sql(sql: str) -> None:
         raise QueryError(f"Send exactly one SQL statement, not {len(statements)}.")
     if statements[0].type != duckdb.StatementType.SELECT:
         raise QueryError(f"Only SELECT queries are allowed, not {statements[0].type.name}.")
-    tables, functions, ctes = _references(sql)
-    unknown = sorted(tables - DATA_TABLES - ctes)
+    read, functions, ctes = _references(sql)
+    unknown = sorted(read - tables - ctes)
     if unknown:
-        raise QueryError(f"Only the tables {', '.join(sorted(DATA_TABLES))} can be queried, not {', '.join(unknown)}.")
+        raise QueryError(f"Only the tables {', '.join(sorted(tables))} can be queried, not {', '.join(unknown)}.")
     forbidden = sorted(functions - TABLE_FUNCTIONS)
     if forbidden:
         raise QueryError(f"Table functions other than {', '.join(sorted(TABLE_FUNCTIONS))} are not allowed: {', '.join(forbidden)}.")

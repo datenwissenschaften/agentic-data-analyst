@@ -36,6 +36,7 @@ dev = [
     "ruff",
     "types-cachetools",
 ]
+docs = ["zensical==0.1.5", "mkdocstrings-python==2.0.11"]
 
 [build-system]
 requires = ["uv_build>=0.9.0,<0.14.0"]

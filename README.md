@@ -2,6 +2,8 @@
 
 ![A robot detective at a desk answers a visitor's question from the bookshelf of docs and the database of data, while a second robot checks the answer and a coin jar keeps the costs](https://raw.githubusercontent.com/datenwissenschaften/agentic-data-analyst/main/assets/banner.webp)
 
+[![CI](https://github.com/datenwissenschaften/agentic-data-analyst/actions/workflows/ci.yml/badge.svg)](https://github.com/datenwissenschaften/agentic-data-analyst/actions/workflows/ci.yml) [![Docs](https://github.com/datenwissenschaften/agentic-data-analyst/actions/workflows/docs.yml/badge.svg)](https://docs.datenwissenschaften.com/agentic-data-analyst/) [![PyPI](https://img.shields.io/pypi/v/agentic-data-analyst.svg)](https://pypi.org/project/agentic-data-analyst/) ![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 **One assistant for your data and your docs: people ask in plain language and get answers they can check, at a cost
 you set.** Numbers come from your DuckDB data through SQL that Claude writes and a second agent reviews; explanations
 come from your Markdown pages through a full-text search, and every page used is cited. When neither the data nor the
@@ -14,6 +16,9 @@ games, highscores and streams, and how the studio works. Both come from one nigh
 tables and the docs-site and website pages, answered on a cheap model within a daily budget.
 
 Without data tables it is a **website chat**: a company answers visitors from its own pages, each answer linking them.
+
+The [documentation](https://docs.datenwissenschaften.com/agentic-data-analyst/) covers getting started, how it works,
+the API reference and the RetroSpeedLab case study.
 
 ## Why
 
@@ -38,7 +43,7 @@ The mode is part of the `Domain` you configure; it is never guessed from the dat
 ## Use it as a library
 
 ```bash
-uv add "agentic-data-analyst @ git+https://github.com/datenwissenschaften/agentic-data-analyst"
+uv add agentic-data-analyst
 ```
 
 Index the pages into the DuckDB file once per snapshot, next to the data tables:

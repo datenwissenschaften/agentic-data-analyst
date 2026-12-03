@@ -1,5 +1,7 @@
 # agentic-data-analyst
 
+![A robot detective at a desk answers a visitor's question from the bookshelf of docs and the database of data, while a second robot checks the answer and a coin jar keeps the costs](https://raw.githubusercontent.com/datenwissenschaften/agentic-data-analyst/main/assets/banner.webp)
+
 **One assistant for your data and your docs: people ask in plain language and get answers they can check, at a cost
 you set.** Numbers come from your DuckDB data through SQL that Claude writes and a second agent reviews; explanations
 come from your Markdown pages through a full-text search, and every page used is cited. When neither the data nor the

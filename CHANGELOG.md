@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-24
+
+### Fixed
+
+- The README and the docs match the code: Ask me anything runs on the website and in the docs, only docs pages are indexed, the question limit is per visitor and every setting is required.
+
 ### Fixed
 
 - The README opens in plain words, and the docs say where RetroSpeedLab's Ask me anything really lives (the website and

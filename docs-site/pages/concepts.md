@@ -32,7 +32,7 @@ The analyst gets only its mode's tools, so a docs chat can't even ask for a tabl
 
 ## Two agents for the data
 
-The **analyst** sees only the table and column descriptions and keys, never rows. It writes one DuckDB `SELECT` and calls `run_sql`. Before that runs, the **reviewer**, a second Claude call with a structured verdict, checks it against the question and the schema: wrong joins, mixed units, missing columns, and the mistakes in your `review_rules`. A rejection goes back to the analyst, which tries again within `max_queries`.
+The **analyst** sees only the table and column descriptions and keys, never rows. It writes one DuckDB `SELECT` and calls `run_sql`. Before that runs, the **reviewer**, a second Claude call with a structured verdict, checks it against the question and the schema: a query that answers a different question, wrong joins, missing columns, and the mistakes in your `review_rules`. A rejection goes back to the analyst, which tries again within `max_queries`.
 
 The reviewer catches *wrong* SQL. It is not the safety fence.
 

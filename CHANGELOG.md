@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The README opens in plain words, and the docs say where RetroSpeedLab's Ask me anything really lives (the website and
+  the docs, not Discord), which pages it indexes, and that every demo variable in `.env.example` is required.
+
 ## [0.4.2] - 2026-12-24
 
 ### Changed

@@ -1,6 +1,6 @@
 # Reference
 
-The library reads no environment and has no hidden defaults: an application passes every setting to the objects below, all importable from `agentic_data_analyst`. This page is generated from the code.
+Every part in the workshop, generated from the code. The library reads no environment and has no hidden defaults: you pass every setting to the objects below, all importable from `agentic_data_analyst`.
 
 ## Analyst
 

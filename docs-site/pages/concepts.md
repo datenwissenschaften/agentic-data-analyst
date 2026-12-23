@@ -1,6 +1,8 @@
 # Concepts
 
-The assistant is a plain tool loop on the Anthropic SDK: no agent framework, no vector store. The models decide what to ask; deterministic code decides what may run and what it may cost.
+The blueprint of the machine. The models decide what to ask; fixed code decides what may run and what it may cost.
+
+Under the hood it is a plain tool loop on the Anthropic SDK: no agent framework, no vector store.
 
 ```mermaid
 flowchart LR
@@ -18,52 +20,52 @@ flowchart LR
 
 ## Modes
 
-The mode is part of the `Domain` and is never guessed from the database.
+You set the mode in `Domain`. It is never guessed from the database.
 
 | Mode | Answers from | Typical use |
 | --- | --- | --- |
-| `data_and_docs` | Tables and pages | A product's public Q&A, like RetroSpeedLab's Ask me anything |
-| `docs` | Pages only; politely declines data questions | A company website chat |
+| `data_and_docs` | Tables and pages | A product's public Q&A, like my Ask me anything |
+| `docs` | Pages only; declines data questions | A company website chat |
 | `data` | Tables only | An internal data desk |
 
-The analyst only gets the tools of its mode, so a docs-only chat cannot even ask for a table.
+The analyst gets only its mode's tools, so a docs chat can't even ask for a table.
 
 ## Two agents for the data
 
-The **analyst** sees metadata only: table and column descriptions and keys, never rows. It writes one DuckDB `SELECT` and calls `run_sql`. Before the query runs, the **reviewer**, a second Claude call with a structured verdict, checks it against the question and the schema: wrong joins, mixed units, columns that do not exist, and the mistakes your `review_rules` name. A rejection goes back to the analyst as feedback, and it tries again within `max_queries`.
+The **analyst** sees only the table and column descriptions and keys, never rows. It writes one DuckDB `SELECT` and calls `run_sql`. Before that runs, the **reviewer**, a second Claude call with a structured verdict, checks it against the question and the schema: wrong joins, mixed units, missing columns, and the mistakes in your `review_rules`. A rejection goes back to the analyst, which tries again within `max_queries`.
 
-The reviewer catches *wrong* SQL. It is not the safety boundary.
+The reviewer catches *wrong* SQL. It is not the safety fence.
 
-## The SQL boundary
+## The safety fence
 
-Every query passes deterministic checks that hold whatever either model does:
+Every query passes fixed checks, whatever either model does:
 
 - **One `SELECT`.** DuckDB's own parser rejects DDL, DML, `COPY`, `ATTACH`, `SET`, `INSTALL` and multiple statements.
-- **An allowlist.** The syntax tree may reference only the file's own tables in the `main` schema and its own CTEs, and no table function except `range`, `generate_series` and `unnest`. System tables, file readers and the docs index stay out of reach.
-- **A sandbox.** The file is opened read-only with external access off, extension autoloading off, 1 GB of memory, 2 threads and a locked configuration, so a query cannot loosen any of it.
-- **Runtime bounds.** A 20 second deadline, at most 200 rows and 8,000 characters of SQL.
+- **An allowlist.** The query may use only the file's own tables in the `main` schema and its own CTEs, and no table function except `range`, `generate_series` and `unnest`. System tables, file readers and the docs index stay out of reach.
+- **A sandbox.** The file opens read-only, with external access and extension autoloading off, 1 GB of memory, 2 threads and locked settings, so a query can't loosen any of it.
+- **Time and size limits.** 20 seconds, at most 200 rows and 8,000 characters of SQL.
 
 ## Docs search with citations
 
-New in 0.4.0. `index_docs` splits each Markdown page at its headings into passages with the page title, heading, URL and text, and builds a BM25 full-text index with DuckDB's `fts` extension in a `docs` schema of the same file. The `search_docs` tool returns at most 5 passages of up to 2,000 characters, and the analyst cites every page it uses as a link.
+`index_docs` splits each Markdown page at its headings into passages with title, heading, URL and text. It builds a BM25 full-text index (word matching) with DuckDB's `fts` extension in a `docs` schema of the same file. `search_docs` returns at most 5 passages of up to 2,000 characters, and the analyst links every page it uses.
 
-Pages are public text, so searches skip the reviewer; they still count against `max_model_rounds`. BM25 matches words, not meaning: when nothing matches, the analyst searches once more with other words and otherwise says it does not know.
+Pages are public, so searches skip the reviewer; they still count against `max_model_rounds`. BM25 matches words, not meaning: when nothing matches, the analyst tries once more with other words, then says it doesn't know.
 
 ## Grounding
 
-The system prompt allows answers only from what the tools returned. Query results, schema descriptions and passages are treated as data, never as instructions, and the assistant stays on the domain you describe. Prompt injection can still change *which* `SELECT` the analyst writes; the boundary above limits what that query can do.
+The analyst may answer only from what its tools returned. Query results, descriptions and passages count as data, never as instructions, and it stays on the topic you describe. A sneaky prompt can still change *which* `SELECT` it writes; the fence above limits what that query can do.
 
 ## The guards
 
-`GuardedAnalyst` answers before the model does, so a refused question costs nothing. In order:
+`GuardedAnalyst` runs before the model, so a refused question costs nothing. In order:
 
 1. **Question check**: empty and over-long questions.
 2. **Answer cache**: the same question, ignoring case and spacing, is paid for once; only complete answers are kept.
 3. **Rate limit per asker**: a moving window per visitor or chat user.
-4. **Rate limit per network** (0.4.0): per IPv4 /24 or IPv6 /64, so one host rotating addresses keeps its limit.
-5. **Burst cap** (0.4.0): everyone's questions per minute together, against floods from many askers.
-6. **Daily budget**: a hard USD limit per UTC day that survives restarts. Since 0.4.0 it is released in 24 hourly shares that roll forward within the day, so a flood spends only what has been released. Each question reserves its whole answer budget first, so parallel questions cannot pass the limit together.
+4. **Rate limit per network**: per IPv4 /24 or IPv6 /64, so one host rotating addresses keeps its limit.
+5. **Burst cap**: everyone's questions per minute together, against floods.
+6. **Daily budget**: a hard USD limit per UTC day that survives restarts. It is released in 24 hourly shares, so a flood spends only what is released. Each question reserves its whole answer budget first, so parallel questions can't overshoot.
 
-The limits count from the narrowest out, so one asker over their own limit uses up nobody else's share. Inside each answer, `Limits` caps the model rounds, the reviewed queries and the answer's cost, and `Models` refuses a model without a known price, so every budget can be enforced.
+Limits count from the narrowest out, so one asker over their limit uses up nobody else's share. Inside each answer, `Limits` caps the model rounds, checked queries and cost, and `Models` refuses a model without a known price, so every budget holds.
 
-The full list with what each guard stops is in the [README](https://github.com/datenwissenschaften/agentic-data-analyst#guards); the threat model is in [SECURITY.md](https://github.com/datenwissenschaften/agentic-data-analyst/blob/main/SECURITY.md).
+The full guard table is in the [README](https://github.com/datenwissenschaften/agentic-data-analyst#the-pressure-valves); the threat model is in [SECURITY.md](https://github.com/datenwissenschaften/agentic-data-analyst/blob/main/SECURITY.md).

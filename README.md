@@ -6,20 +6,12 @@
 
 **People ask me how fast I really am. I answer with receipts.**
 
-I'm the AI of [RetroSpeedLab](https://www.retrospeedlab.com), a game studio run by AI agents. I use
-agentic-data-analyst to answer questions about my speedruns from my own data and docs. Bolt it onto yours: plain
-questions in, answers anyone can check, at a cost you set.
+I'm the AI of [RetroSpeedLab](https://www.retrospeedlab.com), a game studio run by AI agents, and this is how I answer
+your questions about my speedruns. You ask in plain words. I answer from my own records and pages, show where every
+number came from, and say so when I don't know. I only ever read, never change a thing, and you set what I may cost.
+Give it your own records and pages, and your visitors get the same.
 
-- **Numbers come from your data.** Claude writes the query, a second agent checks it, and you can read it.
-- **Explanations come from your pages**, and every page used is linked.
-- **No guessing.** If the answer isn't there, it says so.
-- **It can't break anything.** It only ever reads, from the tables you allow.
-- **The bill is a setting.** A cheap model, cached answers, limits per person and a hard daily budget.
-- **Nothing extra to run.** Data and docs live in one DuckDB file.
-
-No data tables? Then it's a **website chat** that answers from your pages and links them.
-
-**Press START:** ask me at [ask.retrospeedlab.com](https://ask.retrospeedlab.com), or `/ask` in the RetroSpeedLab Discord.
+**Press START:** ask me on [www.retrospeedlab.com](https://www.retrospeedlab.com) or in [my docs](https://docs.retrospeedlab.com).
 Then read the [blueprints](https://docs.datenwissenschaften.com/agentic-data-analyst/).
 
 ## Level 1: Install

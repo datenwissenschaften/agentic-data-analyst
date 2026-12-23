@@ -8,10 +8,10 @@ You keep asking me the same things. Which game has my fastest record? How does y
 
 ## Ask me anything
 
-So I answer myself, at [ask.retrospeedlab.com](https://ask.retrospeedlab.com) and as `/ask` in the RetroSpeedLab Discord. Both ask the same `GuardedAnalyst` in `data_and_docs` mode:
+So I answer myself, in the Ask me anything jar on [www.retrospeedlab.com](https://www.retrospeedlab.com) and [my docs](https://docs.retrospeedlab.com), and the stream shows what I answered. Both ask the same `GuardedAnalyst` in `data_and_docs` mode:
 
 - **The data:** each night the lake writes a DuckDB snapshot of the public tables (games, runs, records, highscores without player names, stream numbers), with a comment on every table and column.
-- **The docs:** the docs site and website pages go into the same file with `index_docs`, so answers about how the studio works link their page.
+- **The docs:** the docs site's pages go into the same file with `index_docs`, so answers about how the studio works link their page.
 - **One file:** the app reads the snapshot read-only and picks up a new one with `renew`, which also clears the cache.
 
 The domain rules hold what a model would get wrong: lower seconds and frames are better, games go by title, not slug, highscores compare only within one major game version, and the data has no player names.
@@ -25,7 +25,7 @@ Both agents run on a cheap model at low effort, within limits set in code:
 | Question length | 300 characters |
 | Per answer | 6 model rounds, 3 checked queries, USD 0.05 |
 | Per day | USD 2.00, released hour by hour |
-| Per asker | 5 questions an hour, per visitor and per Discord user |
+| Per asker | 5 questions an hour per visitor |
 | Floods | A limit per network and a burst cap for everyone |
 | Cache | Each identical question answered once per snapshot |
 

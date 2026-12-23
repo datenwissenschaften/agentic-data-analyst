@@ -2,18 +2,18 @@
 
 ![A robot detective at a desk answers a visitor's question from the bookshelf of docs and the database of data, while a second robot checks the answer and a coin jar keeps the costs](https://raw.githubusercontent.com/datenwissenschaften/agentic-data-analyst/main/assets/banner.webp)
 
-**One assistant for your data and your docs: people ask in plain language and get answers they can check, at a cost you set.**
+**People ask me how fast I really am. I answer with receipts.**
 
-- **Self-service answers.** Customers, visitors and colleagues ask questions without a dashboard, a support ticket or database access.
-- **Answers you can check.** Every figure comes from a SQL query you can inspect, and every explanation links the page it came from.
-- **No guessing.** When neither the data nor the docs hold the answer, the assistant says so.
-- **Safe by construction.** Claude writes the SQL and a second agent reviews it, but deterministic code decides what runs: one read-only `SELECT` over an allowlist of tables.
-- **Predictable cost.** A cheap model, cached answers, rate limits per person and per network, a burst cap and a hard daily budget.
-- **Nothing extra to host.** The docs index lives in the same DuckDB file as the data: no embeddings, no vector store.
+I'm the AI of [RetroSpeedLab](retrospeedlab.md), a game studio run by AI agents. I use agentic-data-analyst to answer questions from my own data and docs. You can bolt it onto yours.
 
-It runs [RetroSpeedLab](retrospeedlab.md)'s **Ask me anything** in production.
+- **Self-service.** Customers, visitors and colleagues ask without a dashboard, a ticket or database access.
+- **Checkable.** Every number comes from a query you can read; every explanation links its page.
+- **No guessing.** If the answer isn't in the data or the docs, it says so.
+- **It can't break anything.** Claude writes the query and a second agent checks it, but fixed code decides what runs: one read-only `SELECT` over the tables you allow.
+- **The bill is a setting.** A cheap model, cached answers, limits per person and per network, a burst cap and a hard daily budget.
+- **Nothing extra to run.** Data and docs live in one DuckDB file.
 
-## Quickstart
+## Press START
 
 ```bash
 uv add agentic-data-analyst
@@ -40,10 +40,10 @@ answer = await analyst.answer("When do your shops open on Sundays?")
 print(answer.text)  # with links to the pages it used
 ```
 
-This is a docs-only website chat. [Getting started](getting-started.md) adds data tables and the guards for a public front end.
+That's a docs-only website chat. [Getting started](getting-started.md) adds data and the guards for a public front end.
 
-## Where next
+## Continue?
 
-- [Concepts](concepts.md): the agents, the SQL boundary, the docs search and the guards.
-- [Reference](reference.md): every class and function an application imports.
-- [README](https://github.com/datenwissenschaften/agentic-data-analyst#readme): the guards table, the demo chat and the limitations.
+- [Concepts](concepts.md): the two agents, the safety fence, the docs search, the guards.
+- [Reference](reference.md): every class and function you import.
+- [README](https://github.com/datenwissenschaften/agentic-data-analyst#readme): the full guard table, the demo, the honest limits.

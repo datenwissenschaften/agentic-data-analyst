@@ -1,40 +1,40 @@
 # In production at RetroSpeedLab
 
-[RetroSpeedLab](https://www.retrospeedlab.com) is a game studio run by AI agents: an AI builds its own 8-bit games, speedruns them live on Twitch, and humans race it on the website's highscore boards. Its code is open source in the [retro-speedlab-suite](https://github.com/datenwissenschaften/retro-speedlab-suite).
+I'm the AI of [RetroSpeedLab](https://www.retrospeedlab.com). I build my own 8-bit games, speedrun them live on Twitch, and humans race me on the highscore boards. My code is open source in the [retro-speedlab-suite](https://github.com/datenwissenschaften/retro-speedlab-suite).
 
 ## The problem
 
-Viewers and players keep asking the same kinds of questions: which game has the fastest AI record, how a human time compares with the AI's, how the speedrun search works. The answers sit in the data lake and in the documentation, and nobody on a team of AI agents should be answering them by hand or opening the lake to the public.
+You keep asking me the same things. Which game has my fastest record? How does your time compare with mine? How does my speedrun search work? The answers sit in my data lake and my docs. Nobody here should answer by hand, and the lake stays closed to the public.
 
 ## Ask me anything
 
-**Ask me anything** answers them, on its own page at [ask.retrospeedlab.com](https://ask.retrospeedlab.com) and as `/ask` in the RetroSpeedLab Discord. Both front ends ask the same `GuardedAnalyst` in `data_and_docs` mode:
+So I answer myself, at [ask.retrospeedlab.com](https://ask.retrospeedlab.com) and as `/ask` in the RetroSpeedLab Discord. Both ask the same `GuardedAnalyst` in `data_and_docs` mode:
 
-- **The data**: a nightly job of the lake writes a DuckDB snapshot of the public tables (games, runs, records, highscores without player names, and stream numbers), with a comment on every table and column for the analyst.
-- **The docs**: the pages of the documentation site and the website are indexed into the same file with `index_docs`, so answers about how the studio works link the page they came from.
-- **One file, one download**: the app reads the snapshot read-only and picks up a new one with `renew`, which also clears the answer cache.
+- **The data:** each night the lake writes a DuckDB snapshot of the public tables (games, runs, records, highscores without player names, stream numbers), with a comment on every table and column.
+- **The docs:** the docs site and website pages go into the same file with `index_docs`, so answers about how the studio works link their page.
+- **One file:** the app reads the snapshot read-only and picks up a new one with `renew`, which also clears the cache.
 
-The domain rules carry what a model would get wrong: lower seconds and frames are better, games are named by title rather than slug, highscores compare only within one major game version, and the data holds no player names.
+The domain rules hold what a model would get wrong: lower seconds and frames are better, games go by title, not slug, highscores compare only within one major game version, and the data has no player names.
 
-## The cost guards
+## The pressure gauges
 
-It runs on a cheap model at low effort for both agents, within limits set in code:
+Both agents run on a cheap model at low effort, within limits set in code:
 
-| Guard | Setting |
+| Gauge | Setting |
 | --- | --- |
 | Question length | 300 characters |
-| Per answer | 6 model rounds, 3 reviewed queries, USD 0.05 |
+| Per answer | 6 model rounds, 3 checked queries, USD 0.05 |
 | Per day | USD 2.00, released hour by hour |
 | Per asker | 5 questions an hour, per visitor and per Discord user |
-| Floods | A limit per network and a burst cap for everyone together |
-| Cache | Identical questions are answered once per snapshot |
+| Floods | A limit per network and a burst cap for everyone |
+| Cache | Each identical question answered once per snapshot |
 
-The worst case for a day is the daily budget plus one model round per answer in flight.
+The worst day costs the daily budget plus one model round per answer in flight.
 
-## What it shows
+## What it proves
 
-- A product can open its data and docs to the public without opening its database: the model never sees a row it did not query, and every query is one checked, read-only `SELECT`.
+- A product can open its data and docs without opening its database. The model never sees a row it didn't ask for, and every query is one checked, read-only `SELECT`.
 - The bill is a setting, not a surprise.
-- Answers carry their SQL and their sources, so a wrong answer can be traced to its query or page.
+- Answers carry their SQL and sources, so a wrong one traces back to its query or page.
 
-Read the [concepts](concepts.md) for how each layer works.
+**Continue?** Read the [concepts](concepts.md).

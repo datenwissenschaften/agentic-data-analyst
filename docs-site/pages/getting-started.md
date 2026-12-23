@@ -1,10 +1,10 @@
 # Getting started
 
-You need Python 3.12 or newer, [uv](https://docs.astral.sh/uv/) and an Anthropic API key in `ANTHROPIC_API_KEY`.
+Five levels from nothing to a public question box. You need Python 3.12+, [uv](https://docs.astral.sh/uv/) and an Anthropic API key in `ANTHROPIC_API_KEY`.
 
-## Try the demo chat
+## Bonus level: try the demo
 
-The repository ships a [Chainlit](https://chainlit.io) chat over a synthetic database of humans and AI agents racing five RetroSpeedLab games, plus two demo pages:
+A [Chainlit](https://chainlit.io) chat over made-up runs of humans and AI agents in five RetroSpeedLab games, plus two demo pages:
 
 ```bash
 git clone https://github.com/datenwissenschaften/agentic-data-analyst
@@ -14,25 +14,23 @@ cp .env.example .env   # set ANTHROPIC_API_KEY
 make run               # builds data/speedruns.duckdb, then opens http://localhost:8000
 ```
 
-Ask "How does the speedrun search work?" for a docs answer, "Which game has the fastest AI record?" for a data answer, or both at once. `.env.example` lists the demo's models and budgets.
+Try "How does the speedrun search work?" (docs), "Which game has the fastest AI record?" (data), or both at once. `.env.example` lists the demo's models and budgets.
 
-## Use it in your application
-
-### 1. Install
+## Level 1: Install
 
 ```bash
 uv add agentic-data-analyst
 ```
 
-The docs search uses DuckDB's `fts` extension. The sandboxed connection only loads it, so install it once where the app runs, for example when you build the image:
+The docs search uses DuckDB's `fts` extension. The locked-down connection can only load it, so install it once where the app runs, such as at image build:
 
 ```bash
 python -c "import duckdb; duckdb.install_extension('fts')"
 ```
 
-### 2. Build the DuckDB file
+## Level 2: Build the DuckDB file
 
-Write your data tables into the `main` schema of one DuckDB file with your own pipeline. Comments on tables and columns (`COMMENT ON`) and primary and foreign keys are what the analyst reads to understand them. Then index your Markdown pages into the same file, once per snapshot:
+Write your tables into the `main` schema of one DuckDB file with your own pipeline. The analyst learns them from table and column comments (`COMMENT ON`) and primary and foreign keys. Then index your Markdown pages into the same file, once per snapshot:
 
 ```python
 from pathlib import Path
@@ -43,11 +41,11 @@ pages = read_pages(Path("docs/pages"), lambda page: f"https://docs.example.com/{
 index_docs(Path("company.duckdb"), pages, "porter")  # the stemmer for the pages' language, e.g. "german"
 ```
 
-Pages built some other way go in as `Page(url, markdown)`.
+Pages from elsewhere go in as `Page(url, markdown)`.
 
-### 3. Describe the domain
+## Level 3: Describe your world
 
-The [mode](concepts.md#modes) is set, never guessed. With data, give the analyst the pitfalls of your tables and the reviewer the mistakes it should reject:
+You set the [mode](concepts.md#modes); it is never guessed. With data, tell the analyst your tables' traps and the reviewer the mistakes to reject:
 
 ```python
 from agentic_data_analyst import Domain
@@ -60,7 +58,7 @@ domain = Domain(
 )
 ```
 
-### 4. Answer questions
+## Level 4: Ask
 
 ```python
 import anthropic
@@ -76,11 +74,13 @@ analyst = Analyst(
 answer = await analyst.answer("Which shop sold the most last month, and how do I order a cake?")
 ```
 
-`answer.queries` holds each SQL query with its rows, `answer.passages` the pages it found, `answer.usage` the tokens and cost, and `answer.complete` whether it finished within its limits. For a chat UI, `Analyst.converse(history, observe)` answers within a conversation and reports each tool step.
+`answer.queries` holds each query with its rows, `answer.passages` the pages found, `answer.usage` tokens and cost, and `answer.complete` whether it finished within its limits. For a chat UI, `Analyst.converse(history, observe)` answers within a conversation and reports each step.
 
-### 5. Put the guards in front
+Unlocked: your first answer with receipts.
 
-Anything open to the public goes through `GuardedAnalyst`, which checks the question, the cache, the rate limits and the budget before the model may cost anything:
+## Level 5: Put the guards in front
+
+Anything public goes through `GuardedAnalyst`. It checks the question, cache, rate limits and budget before the model costs a cent:
 
 ```python
 from datetime import UTC, datetime
@@ -98,6 +98,6 @@ visitors = RateLimit("5/hour")
 reply = await guarded.ask(question, visitors, f"web:{address}", network_key(address))
 ```
 
-`reply.outcome` says what happened (`answered`, `cached`, `rate_limited`, `budget`, ...), and `reply.text` is always ready to show. When the data changes, `guarded.renew(new_analyst)` switches to it and clears the cache.
+`reply.outcome` says what happened (`answered`, `cached`, `rate_limited`, `budget`, ...); `reply.text` is always ready to show. When the data changes, `guarded.renew(new_analyst)` switches over and clears the cache.
 
-Next: [how it works](concepts.md).
+**Continue?** See [how it works](concepts.md).

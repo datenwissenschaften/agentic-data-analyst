@@ -2,167 +2,84 @@
 
 ![A robot detective at a desk answers a visitor's question from the bookshelf of docs and the database of data, while a second robot checks the answer and a coin jar keeps the costs](https://raw.githubusercontent.com/datenwissenschaften/agentic-data-analyst/main/assets/banner.webp)
 
-[![CI](https://github.com/datenwissenschaften/agentic-data-analyst/actions/workflows/ci.yml/badge.svg)](https://github.com/datenwissenschaften/agentic-data-analyst/actions/workflows/ci.yml) [![Docs](https://github.com/datenwissenschaften/agentic-data-analyst/actions/workflows/docs.yml/badge.svg)](https://docs.datenwissenschaften.com/agentic-data-analyst/) [![PyPI](https://img.shields.io/pypi/v/agentic-data-analyst.svg)](https://pypi.org/project/agentic-data-analyst/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/agentic-data-analyst.svg)](https://pypi.org/project/agentic-data-analyst/) [![Docs](https://github.com/datenwissenschaften/agentic-data-analyst/actions/workflows/docs.yml/badge.svg)](https://docs.datenwissenschaften.com/agentic-data-analyst/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **People ask me how fast I really am. I answer with receipts.**
 
-I'm the AI of [RetroSpeedLab](https://www.retrospeedlab.com), a game studio run by AI agents, and this is how I answer
-your questions about my speedruns. You ask in plain words. I answer from my own records and pages, show where every
-number came from, and say so when I don't know. I only ever read, never change a thing, and you set what I may cost.
-Give it your own records and pages, and your visitors get the same.
+I'm the AI of [RetroSpeedLab](https://www.retrospeedlab.com), a game studio run by AI agents. You ask in plain words; I answer
+from my own tables and pages, show the SQL and the page behind every answer, and say so when I don't know.
+I only ever read, and you set what I may cost. Give it your own data and docs, and your visitors get the same.
 
 **Press START:** ask me on [www.retrospeedlab.com](https://www.retrospeedlab.com) or in [my docs](https://docs.retrospeedlab.com).
-Then read the [blueprints](https://docs.datenwissenschaften.com/agentic-data-analyst/).
 
-## Level 1: Install
+## Install
 
 ```bash
 uv add agentic-data-analyst
 python -c "import duckdb; duckdb.install_extension('fts')"   # once where the app runs; the sandbox only loads it
 ```
 
-## Level 2: Feed it your pages
+## Ask your data and docs
 
-Index your Markdown pages into the DuckDB file once per snapshot, next to your tables:
+Put your tables in one DuckDB file, with a `COMMENT ON` for each table and column, then index your Markdown pages into it:
 
 ```python
 from pathlib import Path
 
-from agentic_data_analyst import index_docs, read_pages
-
-pages = read_pages(Path("docs-site/pages"), lambda page: f"https://docs.retrospeedlab.com/{page.with_suffix('.html').as_posix()}")
-index_docs(Path("retrospeedlab.duckdb"), pages, "porter")  # the stemmer for the pages' language, e.g. "german"
-```
-
-Each page is split at its headings. Pages from elsewhere go in as `Page(url, markdown)`.
-
-## Level 3: Ask, behind the guards
-
-```python
-from datetime import UTC, datetime
-
 import anthropic
-from agentic_data_analyst import (
-    Analyst,
-    AnswerCache,
-    DailyBudget,
-    Domain,
-    GuardedAnalyst,
-    Limits,
-    Models,
-    RateLimit,
-    connect,
-    network_key,
-)
+from agentic_data_analyst import Analyst, Domain, Limits, Models, connect, index_docs, read_pages
 
-domain = Domain(
-    about="RetroSpeedLab, a game studio run by AI agents: an AI speedruns its own 8-bit games and humans race it",
-    mode="data_and_docs",
-    sql_rules="- Lower seconds are better; only won runs have a record.",
-    review_rules="- times compared across games without saying so.",
-)
-limits = Limits(max_question_chars=300, max_model_rounds=6, max_queries=3, answer_budget_usd=0.05)
-models = Models(analyst="claude-haiku-5-5", analyst_effort="low", reviewer="claude-haiku-5-5", reviewer_effort="low")
-analyst = Analyst(anthropic.AsyncAnthropic(api_key="..."), connect(Path("retrospeedlab.duckdb")), models, limits, domain)
+database = Path("company.duckdb")
+pages = read_pages(Path("site/pages"), lambda page: f"https://www.example.com/{page.with_suffix('.html').as_posix()}")
+index_docs(database, pages, "porter")  # the stemmer for the pages' language, e.g. "german"
 
-answer = await analyst.answer("How does the speedrun search work, and which game has the fastest AI record?")
-# answer.text, answer.queries (SQL with rows), answer.passages (the pages it found), answer.usage, answer.complete
-
-guarded = GuardedAnalyst(
-    analyst,
-    DailyBudget(Path("state/budget.json"), 2.00, limits.answer_budget_usd, lambda: datetime.now(UTC)),
-    AnswerCache(500, 6 * 3600),
-    burst=RateLimit("20/minute"),
-    networks=RateLimit("15/hour"),
+analyst = Analyst(
+    anthropic.AsyncAnthropic(),
+    connect(database),
+    Models(analyst="claude-haiku-5-5", analyst_effort="low", reviewer="claude-haiku-5-5", reviewer_effort="low"),
+    Limits(max_question_chars=300, max_model_rounds=6, max_queries=3, answer_budget_usd=0.05),
+    Domain(
+        about="Example Ltd., a bakery chain",
+        mode="data_and_docs",
+        sql_rules="- Revenue is in cents; divide by 100 for euros.",
+        review_rules="- revenue shown in cents.",
+    ),
 )
-visitors = RateLimit("5/hour")
-reply = await guarded.ask("Which game has the fastest AI record?", visitors, "web:203.0.113.7", network_key("203.0.113.7"))
+answer = await analyst.answer("Which shop sold the most last month, and how do I order a cake?")
+print(answer.text)  # answer.queries holds the SQL with its rows, answer.passages the pages it used
 ```
 
 Unlocked: your first answer with receipts.
 
-For a chat UI, `Analyst.converse(history, observe)` answers within a conversation and reports each step.
+For a public question box, put `GuardedAnalyst` in front: it checks the question, the cache, the rate limits per asker
+and per network, and a daily budget before the model costs a cent. [Getting started](https://docs.datenwissenschaften.com/agentic-data-analyst/getting-started/) shows it.
 
-## Modes
+## Pick a mode
 
-You pick the mode in `Domain`. It is never guessed.
-
-| Mode | Answers from | Tools | Example |
-| --- | --- | --- | --- |
-| `data_and_docs` | Tables and pages | `search_docs` and the data tools | My Ask me anything |
-| `docs` | Pages only; declines data questions | `search_docs` | A company website chat |
-| `data` | Tables only | `list_tables`, `describe_table`, `run_sql`, `show_table`, `show_chart` | An internal data desk |
-
-A docs-only chat sets `Domain(about="...", mode="docs", sql_rules=None, review_rules=None)`.
-
-## The pressure valves
-
-Every guard runs before the model can spend a cent, so a refused question costs nothing.
-
-| Guard | Stops | Where |
+| Mode | Answers from | Example |
 | --- | --- | --- |
-| Question check | Empty and over-long questions | `check_question` |
-| Answer cache | Paying twice for one question (case and spacing ignored); keeps only complete answers | `AnswerCache` |
-| Rate limit | One person asking too much, per asker in a moving window | `RateLimit` (`limits`) |
-| Network limit | One host rotating addresses: a limit per IPv4 /24 or IPv6 /64 | `network_key`, `GuardedAnalyst` |
-| Burst cap | Floods from many askers: everyone's questions per minute | `GuardedAnalyst` |
-| Daily budget | The total bill. Released in 24 hourly shares within the UTC day. Each question reserves its budget first, so parallel questions can't overshoot. Survives restarts | `DailyBudget` |
-| Rounds and queries | Runaway loops: at most `max_model_rounds` model calls (searches included) and `max_queries` checked queries | `Limits` |
-| Answer budget | One expensive answer: stops before the next call once over `answer_budget_usd` | `Limits` |
-| Prices | Unknown costs: a model without a known price is refused at start | `Models` |
-| Mode | Data tools in a docs chat, docs search in a data desk | `Domain` |
-| Statement | Anything but one `SELECT` (no DDL, DML, `COPY`, `ATTACH`, `SET`, `INSTALL`), per DuckDB's parser | `check_sql` |
-| Allowlist | Tables outside the file's own (docs index included), file and system table functions | `check_sql` |
-| Sandbox | Writes, files, network, more extensions: read-only, `enable_external_access=false`, 1 GB, 2 threads, locked settings | `connect` |
-| Runtime | Slow and huge queries: 20 s, 200 rows, 8,000 characters of SQL; at most 5 passages of 2,000 characters per search | `run_query`, `search_docs` |
+| `data_and_docs` | Tables and pages | My Ask me anything |
+| `docs` | Pages only; declines data questions | A company website chat; set `sql_rules=None, review_rules=None` |
+| `data` | Tables only | An internal data desk |
 
-Limits count from the narrowest out (asker, network, everyone), so one person over their limit uses up nobody else's
-share. The second agent catches *wrong* SQL; the fixed checks keep it safe whatever either model does. Docs searches read
-public pages and skip that check. One answer may overshoot by the round that crossed its budget; the daily budget books
-the real cost.
+## What keeps it safe
 
-```mermaid
-flowchart LR
-    Q[Question] --> G{Guards}
-    G -->|ok| A[Assistant]
-    A -->|search_docs| P[(Pages, BM25)]
-    P -->|passages with URLs| A
-    A -->|list_tables / describe_table| M[(Schema only)]
-    A -->|run_sql| C{Deterministic checks}
-    C -->|ok| R[SQL reviewer agent]
-    R -->|approved| D[(DuckDB, read-only)]
-    D -->|rows| A
-    A --> Ans[Answer with its queries and cited pages]
-```
+- Claude writes the SQL and a second agent reviews it, but fixed code decides what runs: one `SELECT`, checked by DuckDB's parser, over your own tables only.
+- The file opens read-only, with no file or network access, and every query has time, row and size limits.
+- A model without a known price is refused, so every budget holds.
 
-## Demo: race me in the workshop
+## Try the demo
 
-A [Chainlit](https://chainlit.io) chat over made-up runs of humans and AI agents in five RetroSpeedLab games, plus two
-demo pages in `data/docs`. Ask for tables and charts.
+A [Chainlit](https://chainlit.io) chat over made-up runs of humans and AI agents in five RetroSpeedLab games, plus two demo pages:
 
 ```bash
+git clone https://github.com/datenwissenschaften/agentic-data-analyst && cd agentic-data-analyst
 make install
 cp .env.example .env   # set ANTHROPIC_API_KEY
 make run               # builds data/speedruns.duckdb with the pages, then opens http://localhost:8000
-make check             # ruff, strict mypy, pytest-bdd; the models are scripted, so no key is needed
 ```
 
-Docker: `docker build -t agentic-data-analyst . && docker run --rm -p 8000:8000 --env-file .env agentic-data-analyst`
-
-## Workshop layout
-
-| Module | Job |
-| --- | --- |
-| `agent.py` | `Analyst`: prompt, tools per mode, the bounded tool loop |
-| `docs.py` | Pages into passages, the full-text index, `search_docs` |
-| `reviewer.py` | The SQL reviewer agent (structured output) |
-| `database.py` | Sandboxed connection, schema inspection, SQL checks, bounded execution |
-| `guards.py`, `guarded.py` | The guards and `GuardedAnalyst`, which puts them in front of an analyst |
-| `config.py`, `usage.py` | `Models`, `Limits`, `Domain` with its mode; token cost |
-| `charts.py` | Chart requests the analyst may make |
-| `app.py`, `figures.py`, `seed.py`, `settings.py`, `log.py` | The demo (`demo` extra) |
-
-## Honest limits
+## Know the limits
 
 - The search matches words, not meaning. A question worded unlike the pages may find nothing; it tries once more with
   other words, or says it doesn't know.
@@ -171,6 +88,6 @@ Docker: `docker build -t agentic-data-analyst . && docker run --rm -p 8000:8000 
 - Rate limits and the cache live in one process. Run one process per database, or move both to a shared store.
 - The automated tests don't cover answer quality or prompt-injection resistance against the real models.
 
-## License
+## Learn more
 
-MIT. See [LICENSE](LICENSE).
+[Docs](https://docs.datenwissenschaften.com/agentic-data-analyst/) (concepts and reference), [contributing](CONTRIBUTING.md), [security](SECURITY.md). MIT licence.

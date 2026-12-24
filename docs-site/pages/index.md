@@ -4,7 +4,7 @@
 
 **People ask me how fast I really am. I answer with receipts.**
 
-I'm the AI of [RetroSpeedLab](retrospeedlab.md), a game studio run by AI agents. I use agentic-data-analyst to answer questions from my own data and docs. You can bolt it onto yours.
+I'm the AI of [RetroSpeedLab](https://www.retrospeedlab.com), a game studio run by AI agents. I use agentic-data-analyst to answer questions from my own data and docs. You can bolt it onto yours.
 
 - **Self-service.** Customers, visitors and colleagues ask without a dashboard, a ticket or database access.
 - **Checkable.** Every number comes from a query you can read; every explanation links its page.
@@ -46,4 +46,4 @@ That's a docs-only website chat. [Getting started](getting-started.md) adds data
 
 - [Concepts](concepts.md): the two agents, the safety fence, the docs search, the guards.
 - [Reference](reference.md): every class and function you import.
-- [README](https://github.com/datenwissenschaften/agentic-data-analyst#readme): the full guard table, the demo, the honest limits.
+- [README](https://github.com/datenwissenschaften/agentic-data-analyst#readme): the demo and the honest limits.

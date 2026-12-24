@@ -68,4 +68,4 @@ The analyst may answer only from what its tools returned. Query results, descrip
 
 Limits count from the narrowest out, so one asker over their limit uses up nobody else's share. Inside each answer, `Limits` caps the model rounds, checked queries and cost, and `Models` refuses a model without a known price, so every budget holds.
 
-The full guard table is in the [README](https://github.com/datenwissenschaften/agentic-data-analyst#the-pressure-valves); the threat model is in [SECURITY.md](https://github.com/datenwissenschaften/agentic-data-analyst/blob/main/SECURITY.md).
+The threat model is in [SECURITY.md](https://github.com/datenwissenschaften/agentic-data-analyst/blob/main/SECURITY.md).
